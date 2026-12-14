@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from './AuthContext';
-import { wishlistAPI, WishlistItem, Product } from '../pages/lib/api';
+import { wishlistAPI, WishlistItem, Product, tokenStorage } from '../pages/lib/api';
 
 type WishlistContextType = {
   items: WishlistItem[];
@@ -16,7 +16,7 @@ type WishlistContextType = {
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 const redirectToAuth = () => {
-  localStorage.removeItem('authToken');
+  tokenStorage.clear();
   localStorage.removeItem('authUser');
   window.location.href = '/auth';
 };

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { authAPI, User } from '../pages/lib/api';
+import { authAPI, SESSION_EXPIRED_EVENT, tokenStorage, User } from '../pages/lib/api';
 
 type AuthContextType = {
   user: (User & { _id?: string }) | null;
@@ -40,14 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     setLoading(false);
+
+    // The API layer couldn't refresh the session (expired or revoked): show signed out.
+    const handleSessionExpired = () => {
+      localStorage.removeItem('authUser');
+      setUser(null);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, []);
 
   const signIn = async (email: string, password: string) => {
     const response = await authAPI.signIn(email, password);
     const token = response.accessToken || response.access_token || response.token;
-    if (token) {
-      localStorage.setItem('authToken', token);
-    }
+    tokenStorage.setTokens(token, response.refreshToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
     localStorage.setItem('authUser', JSON.stringify(normalized));
@@ -57,9 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = async (name: string, email: string, password: string) => {
     const response = await authAPI.signUp(email, password, name);
     const token = response.accessToken || response.access_token || response.token;
-    if (token) {
-      localStorage.setItem('authToken', token);
-    }
+    tokenStorage.setTokens(token, response.refreshToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
     localStorage.setItem('authUser', JSON.stringify(normalized));
@@ -67,9 +71,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('authUser');
-    setUser(null);
+    try {
+      await authAPI.signOut();
+    } catch {
+      // Sign out locally even if the server call fails (e.g. offline or already expired).
+    } finally {
+      tokenStorage.clear();
+      localStorage.removeItem('authUser');
+      setUser(null);
+    }
   };
 
   return (
