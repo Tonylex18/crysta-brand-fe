@@ -14,6 +14,7 @@ import {
 } from '../pages/lib/api';
 import { useWishlist } from '../contexts/WishlistContext';
 import StarRating from './ratings/StarRating';
+import { getSecondaryProductImage } from '../pages/lib/product-images';
 
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
@@ -163,7 +164,7 @@ export default function NewArrivals() {
                       className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
                     />
                     <img
-                      src={(product.images?.find((img) => img && img !== product.image_url) || product.image_url) || ''}
+                      src={getSecondaryProductImage(product)}
                       alt={product.name}
                       className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
                     />

@@ -14,6 +14,7 @@ import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useWishlist } from '../contexts/WishlistContext';
 import StarRating from '../components/ratings/StarRating';
+import { getSecondaryProductImage } from './lib/product-images';
 
 type ApiProductWithId = ApiProduct & { _id?: string };
 type Category = {
@@ -717,7 +718,7 @@ export default function ProductsPage() {
                   const compareAt = getProductCompare(product);
                   const discount = getDiscount(product);
                   const backImage = showSecondImage
-                    ? product.images?.find((img) => img && img !== product.image_url) || product.image_url
+                    ? getSecondaryProductImage(product)
                     : product.image_url;
                   const category = (product.category_id as any)?.name;
                   const rating = product.rating ?? 0;

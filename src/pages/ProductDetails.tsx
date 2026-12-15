@@ -12,6 +12,7 @@ import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import StarRating from '../components/ratings/StarRating';
+import { buildProductGallery } from './lib/product-images';
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
@@ -68,9 +69,7 @@ export default function ProductDetails() {
           image_url: toImageUrl(data.image_url),
           images: (data.images || []).map((img) => toImageUrl(img)).filter(Boolean),
         };
-        const gallery = Array.from(
-          new Set([normalized.image_url, ...(normalized.images || [])].filter(Boolean) as string[])
-        );
+        const gallery = buildProductGallery(normalized);
         if (mounted) {
           setProduct(normalized);
           setSelectedImage(gallery[0] || '');
@@ -118,9 +117,7 @@ export default function ProductDetails() {
 
   const gallery = useMemo(() => {
     if (!product) return [];
-    const imgs = Array.from(
-      new Set([product.image_url, ...(product.images || [])].filter(Boolean) as string[])
-    );
+    const imgs = buildProductGallery(product);
     return imgs.length ? imgs : [''];
   }, [product]);
 
@@ -217,7 +214,7 @@ export default function ProductDetails() {
               <div className="mt-4 flex gap-3">
                 {gallery.map((img, idx) => (
                   <button
-                    key={`${img}-${idx}`}
+                    key={img}
                     onClick={() => setSelectedImage(img)}
                     className={`w-20 h-20 rounded-2xl border ${selectedImage === img ? 'border-black' : 'border-gray-200'} bg-white flex items-center justify-center`}
                   >
