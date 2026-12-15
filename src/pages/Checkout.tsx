@@ -19,7 +19,7 @@ import {
 import { appendUserId, getUserId } from '../utils/navigation';
 
 export default function CheckoutPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { cartItems, cartSubtotalKobo, cartUpdatedAt } = useCart();
   const navigate = useNavigate();
   const userId = getUserId(user);
@@ -200,6 +200,14 @@ export default function CheckoutPage() {
   const canSubmitAddress = useMemo(() => {
     return Boolean(address.state && address.city && address.street && address.phone && address.zipCode);
   }, [address]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

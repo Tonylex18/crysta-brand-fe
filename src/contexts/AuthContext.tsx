@@ -34,19 +34,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const cachedUser = localStorage.getItem('authUser');
-    if (cachedUser) {
-      try {
-        setUser(normalizeUser(JSON.parse(cachedUser)));
-      } catch {
-        localStorage.removeItem('authUser');
-      }
-    }
-    setLoading(false);
+    let active = true;
+
+    // Nothing is kept in localStorage: on load, the httpOnly refresh cookie (if any) is
+    // exchanged for an in-memory access token and the signed-in user.
+    authAPI
+      .refreshSession()
+      .then((session) => {
+        if (active && session.user) setUser(normalizeUser(session.user));
+      })
+      .catch(() => {
+        // No cookie, or the session expired/was revoked: browse as a guest.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     // The API layer couldn't refresh the session (expired or revoked): show signed out.
     const handleSessionExpired = () => {
-      localStorage.removeItem('authUser');
       setUser(null);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
@@ -57,7 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const email = (event as CustomEvent<{ email?: string }>).detail?.email;
       if (email) sessionStorage.setItem('pendingEmail', email);
       tokenStorage.clear();
-      localStorage.removeItem('authUser');
       setUser(null);
       if (window.location.pathname !== '/verify-email') {
         window.location.assign('/verify-email');
@@ -66,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
 
     return () => {
+      active = false;
       window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
       window.removeEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
     };
@@ -73,11 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     const response = await authAPI.signIn(email, password);
-    const token = response.accessToken || response.access_token || response.token;
-    tokenStorage.setTokens(token, response.refreshToken);
+    tokenStorage.setAccessToken(response.accessToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
-    localStorage.setItem('authUser', JSON.stringify(normalized));
     return normalized;
   };
 
@@ -88,11 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyEmail = async (email: string, otp: string) => {
     const response = await verificationAPI.verifyEmail(email, otp);
-    const token = response.accessToken || response.access_token || response.token;
-    tokenStorage.setTokens(token, response.refreshToken);
+    tokenStorage.setAccessToken(response.accessToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
-    localStorage.setItem('authUser', JSON.stringify(normalized));
     return normalized;
   };
 
@@ -103,7 +104,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Sign out locally even if the server call fails (e.g. offline or already expired).
     } finally {
       tokenStorage.clear();
-      localStorage.removeItem('authUser');
       setUser(null);
     }
   };

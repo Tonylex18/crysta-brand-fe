@@ -17,11 +17,17 @@ const publicApi = axios.create({
   },
 });
 
-// Session token storage. The access token lives 15 minutes; the refresh token (7 days)
-// is also set by the API as an httpOnly cookie, and kept here as a fallback for
-// browsers that block cross-site cookies.
-const ACCESS_TOKEN_KEY = 'authToken';
-const REFRESH_TOKEN_KEY = 'authRefreshToken';
+// Session tokens. The access token (15 minutes) is kept in memory only, never in
+// localStorage, so injected scripts can't read it from storage. The refresh token is an
+// httpOnly, SameSite=Strict cookie the browser sends only to /api/user/auth/*; JavaScript
+// never sees it. On page load the app gets a new access token from that cookie.
+let accessToken: string | null = null;
+
+// Keys older builds kept in localStorage; removed on load.
+const LEGACY_STORAGE_KEYS = ['authToken', 'authRefreshToken', 'authUser'];
+if (typeof window !== 'undefined') {
+  LEGACY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+}
 
 /** Fired when the session can't be refreshed, so the app can show the user as signed out. */
 export const SESSION_EXPIRED_EVENT = 'crysta:session-expired';
@@ -38,19 +44,16 @@ export const isEmailNotVerifiedError = (error: unknown): error is { response: { 
   (error as { response?: { data?: { code?: string } } }).response?.data?.code === EMAIL_NOT_VERIFIED_CODE;
 
 export const tokenStorage = {
-  getAccessToken: () => localStorage.getItem(ACCESS_TOKEN_KEY),
-  getRefreshToken: () => localStorage.getItem(REFRESH_TOKEN_KEY),
-  setTokens: (accessToken?: string, refreshToken?: string) => {
-    if (accessToken) localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  getAccessToken: () => accessToken,
+  setAccessToken: (token?: string | null) => {
+    accessToken = token || null;
   },
   clear: () => {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    accessToken = null;
   },
 };
 
-// Separate client for the refresh call: no interceptors (so a failed refresh can't
+// Separate client for the cookie routes: no interceptors (so a failed refresh can't
 // trigger another refresh), and withCredentials so the httpOnly refresh cookie is sent.
 const refreshClient = axios.create({
   baseURL: API_BASE_URL,
@@ -60,18 +63,34 @@ const refreshClient = axios.create({
   },
 });
 
-type RefreshResponse = { accessToken: string; refreshToken?: string };
+type RefreshResponse = { accessToken: string; user?: User };
+
+/** The API answers 409 with this code when another tab rotated the refresh cookie first. */
+const REFRESH_RACE_CODE = 'REFRESH_RACE';
 
 // Concurrent 401s share one refresh request instead of each starting their own.
 let refreshInFlight: Promise<RefreshResponse> | null = null;
 
+const postRefresh = async (): Promise<RefreshResponse> => {
+  try {
+    const { data } = await refreshClient.post<RefreshResponse>('user/auth/refresh');
+    return data;
+  } catch (error) {
+    // Another tab refreshed at the same moment; its response set the new cookie. Retry once.
+    if (axios.isAxiosError(error) && error.response?.status === 409 && error.response.data?.code === REFRESH_RACE_CODE) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const { data } = await refreshClient.post<RefreshResponse>('user/auth/refresh');
+      return data;
+    }
+    throw error;
+  }
+};
+
 const refreshSession = (): Promise<RefreshResponse> => {
   if (!refreshInFlight) {
-    const refreshToken = tokenStorage.getRefreshToken();
-    refreshInFlight = refreshClient
-      .post<RefreshResponse>('user/refresh-token', refreshToken ? { refreshToken } : {})
-      .then(({ data }) => {
-        tokenStorage.setTokens(data.accessToken, data.refreshToken);
+    refreshInFlight = postRefresh()
+      .then((data) => {
+        tokenStorage.setAccessToken(data.accessToken);
         return data;
       })
       .finally(() => {
@@ -81,7 +100,12 @@ const refreshSession = (): Promise<RefreshResponse> => {
   return refreshInFlight;
 };
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
+  // Right after a page load the session is being restored from the cookie; wait for it
+  // so early requests (e.g. the payment success page) go out signed in.
+  if (!tokenStorage.getAccessToken() && refreshInFlight) {
+    await refreshInFlight.catch(() => undefined);
+  }
   const token = tokenStorage.getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -95,7 +119,7 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    const isAuthEndpoint = /user\/(login|sign-up|refresh-token|verify-user-mail|request-new-otp)/.test(originalRequest?.url || '');
+    const isAuthEndpoint = /user\/(login|sign-up|auth\/|verify-user-mail|request-new-otp)/.test(originalRequest?.url || '');
 
     // Signed in but the email isn't verified (older sessions): send the user to verify it.
     // The login/verify pages handle this code themselves.
@@ -108,7 +132,8 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (!tokenStorage.getAccessToken() && !tokenStorage.getRefreshToken()) {
+    // Not signed in on this page: a guest request got 401, there's no session to refresh.
+    if (!tokenStorage.getAccessToken()) {
       return Promise.reject(error);
     }
 
@@ -154,10 +179,7 @@ const serializeParams = (params?: Record<string, unknown>) => {
   return search.toString();
 };
 
-const getAuthCacheIdentity = () => {
-  if (typeof window === 'undefined') return 'server';
-  return window.localStorage.getItem('authToken') || 'guest';
-};
+const getAuthCacheIdentity = () => tokenStorage.getAccessToken() || 'guest';
 
 const buildCacheKey = (url: string, options: CachedGetOptions) => {
   const paramString = serializeParams(options.params);
@@ -576,9 +598,9 @@ export const authAPI = {
     const response = await api.post('user/login', { email, password }, { withCredentials: true });
     return response.data;
   },
-  // Revokes every refresh token for this user on the server and clears the cookie.
+  // Ends this session on the server (revokes its refresh-token family) and clears the cookie.
   signOut: async () => {
-    const response = await api.post('user/signout', {}, { withCredentials: true });
+    const response = await refreshClient.post('user/auth/signout');
     return response.data;
   },
   refreshSession,

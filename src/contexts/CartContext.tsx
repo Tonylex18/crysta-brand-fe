@@ -23,7 +23,6 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const redirectToAuth = () => {
   tokenStorage.clear();
-  localStorage.removeItem('authUser');
   window.location.href = '/auth';
 };
 

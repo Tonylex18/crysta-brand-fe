@@ -17,7 +17,6 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 const redirectToAuth = () => {
   tokenStorage.clear();
-  localStorage.removeItem('authUser');
   window.location.href = '/auth';
 };
 
