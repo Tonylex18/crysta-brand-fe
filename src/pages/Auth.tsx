@@ -3,7 +3,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
-import { isEmailNotVerifiedError, verificationAPI } from './lib/api';
+import { isEmailNotVerifiedError } from './lib/api';
+import { useTurnstile } from '../utils/useTurnstile';
 
 type AuthModalProps = {
   onClose?: () => void;
@@ -17,6 +18,7 @@ export default function Auth({ onClose }: AuthModalProps) {
   const { signIn, signUp } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const captcha = useTurnstile('signup');
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -43,19 +45,22 @@ export default function Auth({ onClose }: AuthModalProps) {
                 toast.success('Signed in successfully');
                 navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                const { email: pendingEmail } = await signUp(name, email, password);
+                const { email: pendingEmail } = await signUp(name, email, password, captcha.token);
                 toast.success('Account created. Check your email for the verification code.');
                 sessionStorage.setItem('pendingEmail', pendingEmail);
                 navigate('/verify-email');
               }
               onClose?.();
             } catch (err: unknown) {
-              // Right password, unverified email: send a fresh code and go verify.
+              // Right password, unverified email: the server has sent a fresh code (unless the last one is still valid).
               if (isEmailNotVerifiedError(err)) {
                 const pendingEmail = err.response.data.email || email;
                 sessionStorage.setItem('pendingEmail', pendingEmail);
-                await verificationAPI.resendOtp(pendingEmail).catch(() => undefined);
-                toast.info('Please verify your email. We sent you a new code.');
+                toast.info(
+                  err.response.data.otpSent
+                    ? 'Please verify your email. We sent you a new code.'
+                    : 'Please verify your email. Enter the code we sent you.',
+                );
                 navigate('/verify-email');
                 return;
               }
@@ -67,6 +72,7 @@ export default function Auth({ onClose }: AuthModalProps) {
                     : 'Something went wrong';
               toast.error(message);
             } finally {
+              if (mode === 'signup') captcha.reset();
               setSubmitting(false);
             }
           }}
@@ -113,10 +119,11 @@ export default function Auth({ onClose }: AuthModalProps) {
               placeholder="••••••••"
             />
           </div>
+          {mode === 'signup' && captcha.widget}
           <button
             type="submit"
-            disabled={submitting}
-            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
+            disabled={submitting || (mode === 'signup' && !captcha.ready)}
+            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting || (mode === 'signup' && !captcha.ready) ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
           >
             {submitting ? 'Please wait...' : (mode === 'signin' ? 'Sign In' : 'Sign Up')}
           </button>

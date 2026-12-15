@@ -38,7 +38,9 @@ export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
 /** Fired (with `detail.email`) when a request is refused because the email isn't verified. */
 export const EMAIL_UNVERIFIED_EVENT = 'crysta:email-unverified';
 
-export const isEmailNotVerifiedError = (error: unknown): error is { response: { data: { code: string; email?: string } } } =>
+export const isEmailNotVerifiedError = (
+  error: unknown,
+): error is { response: { data: { code: string; email?: string; otpSent?: boolean } } } =>
   typeof error === 'object' &&
   error !== null &&
   (error as { response?: { data?: { code?: string } } }).response?.data?.code === EMAIL_NOT_VERIFIED_CODE;
@@ -590,8 +592,8 @@ export const isProductOnSale = (product: Product) => {
 
 // Auth API
 export const authAPI = {
-  signUp: async (email: string, password: string, name?: string, phone?: string) => {
-    const response = await api.post('user/sign-up', { email, password, name, phone }, { withCredentials: true });
+  signUp: async (email: string, password: string, name?: string, phone?: string, turnstileToken?: string) => {
+    const response = await api.post('user/sign-up', { email, password, name, phone, turnstileToken }, { withCredentials: true });
     return response.data;
   },
   signIn: async (email: string, password: string) => {
@@ -607,8 +609,8 @@ export const authAPI = {
 };
 
 export const newsletterAPI = {
-  subscribe: async (email: string): Promise<{ success: boolean; message: string }> => {
-    const response = await publicApi.post("newsletter/subscribe", { email });
+  subscribe: async (email: string, turnstileToken?: string): Promise<{ success: boolean; message: string }> => {
+    const response = await publicApi.post("newsletter/subscribe", { email, turnstileToken });
     return response.data;
   },
 };
@@ -619,6 +621,7 @@ export const contactAPI = {
     email: string;
     subject: string;
     message: string;
+    turnstileToken?: string;
   }): Promise<{ success: boolean; message: string; contact_message: ContactMessage }> => {
     const response = await publicApi.post("contact", payload);
     return response.data;
@@ -658,8 +661,8 @@ export const verificationAPI = {
     const response = await api.post('user/verify-user-mail', { email, otp }, { withCredentials: true });
     return response.data;
   },
-  resendOtp: async (email: string) => {
-    const response = await api.post('user/request-new-otp', { email });
+  resendOtp: async (email: string, turnstileToken?: string) => {
+    const response = await api.post('user/request-new-otp', { email, turnstileToken });
     return response.data;
   },
 };
