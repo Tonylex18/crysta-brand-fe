@@ -26,6 +26,17 @@ const REFRESH_TOKEN_KEY = 'authRefreshToken';
 /** Fired when the session can't be refreshed, so the app can show the user as signed out. */
 export const SESSION_EXPIRED_EVENT = 'crysta:session-expired';
 
+/** The API answers 403 with this code when the account's email isn't verified yet. */
+export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
+
+/** Fired (with `detail.email`) when a request is refused because the email isn't verified. */
+export const EMAIL_UNVERIFIED_EVENT = 'crysta:email-unverified';
+
+export const isEmailNotVerifiedError = (error: unknown): error is { response: { data: { code: string; email?: string } } } =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { response?: { data?: { code?: string } } }).response?.data?.code === EMAIL_NOT_VERIFIED_CODE;
+
 export const tokenStorage = {
   getAccessToken: () => localStorage.getItem(ACCESS_TOKEN_KEY),
   getRefreshToken: () => localStorage.getItem(REFRESH_TOKEN_KEY),
@@ -84,7 +95,14 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    const isAuthEndpoint = /user\/(login|sign-up|refresh-token)/.test(originalRequest?.url || '');
+    const isAuthEndpoint = /user\/(login|sign-up|refresh-token|verify-user-mail|request-new-otp)/.test(originalRequest?.url || '');
+
+    // Signed in but the email isn't verified (older sessions): send the user to verify it.
+    // The login/verify pages handle this code themselves.
+    if (error.response?.status === 403 && isEmailNotVerifiedError(error) && !isAuthEndpoint) {
+      window.dispatchEvent(new CustomEvent(EMAIL_UNVERIFIED_EVENT, { detail: { email: error.response.data.email } }));
+      return Promise.reject(error);
+    }
 
     if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint) {
       return Promise.reject(error);
@@ -613,8 +631,9 @@ export const userAPI = {
 
 // Email verification API
 export const verificationAPI = {
+  // A correct OTP verifies the email and returns the session (tokens + user).
   verifyEmail: async (email: string, otp: string | number) => {
-    const response = await api.post('user/verify-user-mail', { email, otp });
+    const response = await api.post('user/verify-user-mail', { email, otp }, { withCredentials: true });
     return response.data;
   },
   resendOtp: async (email: string) => {

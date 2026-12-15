@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
+import { isEmailNotVerifiedError, verificationAPI } from './lib/api';
 
 type AuthModalProps = {
   onClose?: () => void;
@@ -37,22 +38,27 @@ export default function Auth({ onClose }: AuthModalProps) {
             e.preventDefault();
             try {
               setSubmitting(true);
-              const authUser = mode === 'signin'
-                ? await signIn(email, password)
-                : await signUp(name, email, password);
-
-              const userId = getUserId(authUser);
-
               if (mode === 'signin') {
+                const authUser = await signIn(email, password);
                 toast.success('Signed in successfully');
-                navigate(appendUserId('/dashboard', userId));
+                navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                toast.success('Account created successfully');
-                sessionStorage.setItem('pendingEmail', email);
-                navigate(appendUserId('/verify-email', userId));
+                const { email: pendingEmail } = await signUp(name, email, password);
+                toast.success('Account created. Check your email for the verification code.');
+                sessionStorage.setItem('pendingEmail', pendingEmail);
+                navigate('/verify-email');
               }
               onClose?.();
             } catch (err: unknown) {
+              // Right password, unverified email: send a fresh code and go verify.
+              if (isEmailNotVerifiedError(err)) {
+                const pendingEmail = err.response.data.email || email;
+                sessionStorage.setItem('pendingEmail', pendingEmail);
+                await verificationAPI.resendOtp(pendingEmail).catch(() => undefined);
+                toast.info('Please verify your email. We sent you a new code.');
+                navigate('/verify-email');
+                return;
+              }
               const message =
                 typeof err === 'object' && err && 'response' in err
                   ? (err as { response?: { data?: { message?: string } } }).response?.data?.message

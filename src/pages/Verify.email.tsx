@@ -11,8 +11,7 @@ const Verifyemail = () => {
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const userId = getUserId(user);
+  const { verifyEmail } = useAuth();
 
   useEffect(() => {
     const pending = sessionStorage.getItem('pendingEmail');
@@ -29,10 +28,11 @@ const Verifyemail = () => {
     }
     try {
       setSubmitting(true);
-      await verificationAPI.verifyEmail(email, otp);
-      toast.success('Email verified successfully');
+      // A correct code verifies the email and signs the user in.
+      const verifiedUser = await verifyEmail(email, otp);
+      toast.success('Email verified. You are now signed in.');
       sessionStorage.removeItem('pendingEmail');
-      navigate(appendUserId('/dashboard', userId));
+      navigate(appendUserId('/dashboard', getUserId(verifiedUser)));
     } catch (err: unknown) {
       const message =
         typeof err === 'object' && err && 'response' in err

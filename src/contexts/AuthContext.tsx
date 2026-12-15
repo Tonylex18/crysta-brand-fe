@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { authAPI, SESSION_EXPIRED_EVENT, tokenStorage, User } from '../pages/lib/api';
+import { authAPI, EMAIL_UNVERIFIED_EVENT, SESSION_EXPIRED_EVENT, tokenStorage, User, verificationAPI } from '../pages/lib/api';
 
 type AuthContextType = {
   user: (User & { _id?: string }) | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<User>;
-  signUp: (name: string, email: string, password: string) => Promise<User>;
+  /** Creates the account and emails an OTP. Does not sign in: call verifyEmail next. */
+  signUp: (name: string, email: string, password: string) => Promise<{ email: string }>;
+  /** Verifies the emailed OTP and signs the user in. */
+  verifyEmail: (email: string, otp: string) => Promise<User>;
   signOut: () => Promise<void>;
 };
 
@@ -47,7 +50,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+
+    // Signed in with an unverified email (sessions from before verification was enforced):
+    // sign out locally and send the user to verify their email.
+    const handleEmailUnverified = (event: Event) => {
+      const email = (event as CustomEvent<{ email?: string }>).detail?.email;
+      if (email) sessionStorage.setItem('pendingEmail', email);
+      tokenStorage.clear();
+      localStorage.removeItem('authUser');
+      setUser(null);
+      if (window.location.pathname !== '/verify-email') {
+        window.location.assign('/verify-email');
+      }
+    };
+    window.addEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
+
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+      window.removeEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -62,6 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (name: string, email: string, password: string) => {
     const response = await authAPI.signUp(email, password, name);
+    return { email: response.email || email };
+  };
+
+  const verifyEmail = async (email: string, otp: string) => {
+    const response = await verificationAPI.verifyEmail(email, otp);
     const token = response.accessToken || response.access_token || response.token;
     tokenStorage.setTokens(token, response.refreshToken);
     const normalized = normalizeUser(response.user || response);
@@ -83,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signUp, verifyEmail, signOut }}>
       {children}
     </AuthContext.Provider>
   );
