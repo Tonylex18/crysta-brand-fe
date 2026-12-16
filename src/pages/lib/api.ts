@@ -121,7 +121,7 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    const isAuthEndpoint = /user\/(login|sign-up|auth\/|verify-user-mail|request-new-otp)/.test(originalRequest?.url || '');
+    const isAuthEndpoint = /user\/(login|sign-up|auth\/|verify-user-mail|request-new-otp|forgot-password|reset-password)/.test(originalRequest?.url || '');
 
     // Signed in but the email isn't verified (older sessions): send the user to verify it.
     // The login/verify pages handle this code themselves.
@@ -596,8 +596,8 @@ export const authAPI = {
     const response = await api.post('user/sign-up', { email, password, name, phone, turnstileToken }, { withCredentials: true });
     return response.data;
   },
-  signIn: async (email: string, password: string) => {
-    const response = await api.post('user/login', { email, password }, { withCredentials: true });
+  signIn: async (email: string, password: string, turnstileToken?: string) => {
+    const response = await api.post('user/login', { email, password, turnstileToken }, { withCredentials: true });
     return response.data;
   },
   // Ends this session on the server (revokes its refresh-token family) and clears the cookie.
@@ -664,6 +664,19 @@ export const verificationAPI = {
   resendOtp: async (email: string, turnstileToken?: string) => {
     const response = await api.post('user/request-new-otp', { email, turnstileToken });
     return response.data;
+  },
+};
+
+// Forgot password: an emailed 6-digit code, then code + new password. The first call answers
+// the same whether or not the account exists.
+export const passwordResetAPI = {
+  requestCode: async (email: string, turnstileToken?: string) => {
+    const response = await api.post('user/forgot-password', { email, turnstileToken });
+    return response.data as { success: boolean; message: string };
+  },
+  reset: async (email: string, code: string, newPassword: string) => {
+    const response = await api.post('user/reset-password', { email, code, newPassword });
+    return response.data as { success: boolean; message: string };
   },
 };
 

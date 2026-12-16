@@ -1,7 +1,7 @@
 // Cloudflare Turnstile (captcha) for public forms that send email: contact, newsletter, signup, OTP resend.
 // The backend checks the token; with no site key configured (local dev), the widget is skipped.
 
-export type TurnstileAction = 'contact' | 'newsletter' | 'signup' | 'otp_resend';
+export type TurnstileAction = 'contact' | 'newsletter' | 'signup' | 'otp_resend' | 'login' | 'password_reset';
 
 type TurnstileApi = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string;

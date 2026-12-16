@@ -4,7 +4,7 @@ import { authAPI, EMAIL_UNVERIFIED_EVENT, SESSION_EXPIRED_EVENT, tokenStorage, U
 type AuthContextType = {
   user: (User & { _id?: string }) | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<User>;
+  signIn: (email: string, password: string, turnstileToken?: string) => Promise<User>;
   /** Creates the account and emails an OTP. Does not sign in: call verifyEmail next. */
   signUp: (name: string, email: string, password: string, turnstileToken?: string) => Promise<{ email: string }>;
   /** Verifies the emailed OTP and signs the user in. */
@@ -76,8 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const response = await authAPI.signIn(email, password);
+  const signIn = async (email: string, password: string, turnstileToken?: string) => {
+    const response = await authAPI.signIn(email, password, turnstileToken);
     tokenStorage.setAccessToken(response.accessToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);

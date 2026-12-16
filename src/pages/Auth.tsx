@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
 import { isEmailNotVerifiedError } from './lib/api';
 import { useTurnstile } from '../utils/useTurnstile';
@@ -18,7 +18,9 @@ export default function Auth({ onClose }: AuthModalProps) {
   const { signIn, signUp } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
-  const captcha = useTurnstile('signup');
+  const loginCaptcha = useTurnstile('login');
+  const signupCaptcha = useTurnstile('signup');
+  const captcha = mode === 'signin' ? loginCaptcha : signupCaptcha;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -41,7 +43,7 @@ export default function Auth({ onClose }: AuthModalProps) {
             try {
               setSubmitting(true);
               if (mode === 'signin') {
-                const authUser = await signIn(email, password);
+                const authUser = await signIn(email, password, captcha.token);
                 toast.success('Signed in successfully');
                 navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
@@ -72,7 +74,8 @@ export default function Auth({ onClose }: AuthModalProps) {
                     : 'Something went wrong';
               toast.error(message);
             } finally {
-              if (mode === 'signup') captcha.reset();
+              // Captcha tokens work once.
+              captcha.reset();
               setSubmitting(false);
             }
           }}
@@ -119,11 +122,19 @@ export default function Auth({ onClose }: AuthModalProps) {
               placeholder="••••••••"
             />
           </div>
-          {mode === 'signup' && captcha.widget}
+          {mode === 'signin' && (
+            <div className="text-right -mt-2">
+              <Link to="/forgot-password" className="text-sm text-gray-600 hover:text-[#12108b] transition-colors">
+                Forgot password?
+              </Link>
+            </div>
+          )}
+          {/* Keyed by mode so the widget is re-created with the right action when switching forms. */}
+          <div key={mode}>{captcha.widget}</div>
           <button
             type="submit"
-            disabled={submitting || (mode === 'signup' && !captcha.ready)}
-            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting || (mode === 'signup' && !captcha.ready) ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
+            disabled={submitting || !captcha.ready}
+            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting || !captcha.ready ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
           >
             {submitting ? 'Please wait...' : (mode === 'signin' ? 'Sign In' : 'Sign Up')}
           </button>

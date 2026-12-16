@@ -27,6 +27,7 @@ const CheckoutPage = lazy(() => import('./pages/Checkout'));
 const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess'));
 const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const Verifyemail = lazy(() => import('./pages/Verify.email'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const DeliveryFee = lazy(() => import('./pages/DeliveryFee'));
 const Wishlist = lazy(() => import('./pages/Wishlist'));
@@ -86,6 +87,7 @@ function App() {
                   <Route path='/checkout' element={<CheckoutPage />} />
                   <Route path='/checkout/success' element={<CheckoutSuccess />} />
                   <Route path='/verify-email' element={<Verifyemail />} />
+                  <Route path='/forgot-password' element={<ForgotPassword />} />
                   <Route path='/dashboard' element={<Dashboard />} />
                   <Route path='/delivery-fee' element={<DeliveryFee />} />
                   <Route path='/product/:id' element={<ProductDetails />} />
