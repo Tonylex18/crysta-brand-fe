@@ -14,6 +14,7 @@ import {
 } from '../pages/lib/api';
 import { useWishlist } from '../contexts/WishlistContext';
 import StarRating from './ratings/StarRating';
+import { getSecondaryProductImage } from '../pages/lib/product-images';
 
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
@@ -45,7 +46,8 @@ export default function NewArrivals() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await productsAPI.getAll({ limit: 50, sort: '-createdAt', isActive: true, excludeFeatured: true });
+        // The newest active products, featured or not.
+        const res = await productsAPI.getAll({ limit: 8, sort: '-createdAt' });
         const list = Array.isArray(res?.data) ? (res.data as ApiProductWithId[]) : [];
         const normalized: Product[] = list.map((p) => ({
           ...p,
@@ -136,7 +138,7 @@ export default function NewArrivals() {
           </div>
         ) : products.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-8 py-14 text-center text-sm text-gray-500">
-            No new-arrival products are available yet. Products not marked as featured will appear here.
+            No products are available yet. Newly added products will appear here.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -163,7 +165,7 @@ export default function NewArrivals() {
                       className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
                     />
                     <img
-                      src={(product.images?.find((img) => img && img !== product.image_url) || product.image_url) || ''}
+                      src={getSecondaryProductImage(product)}
                       alt={product.name}
                       className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
                     />

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
+import { isEmailNotVerifiedError } from './lib/api';
+import { useTurnstile } from '../utils/useTurnstile';
+import { INVALID_PHONE_MESSAGE, normalizeNigerianPhone, toInternationalPhone } from '../utils/phone';
+import PhoneInput from '../components/PhoneInput';
 
 type AuthModalProps = {
   onClose?: () => void;
@@ -13,9 +17,15 @@ export default function Auth({ onClose }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  // National digits only (e.g. 8031234567); +234 is added when sending.
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const { signIn, signUp } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const loginCaptcha = useTurnstile('login');
+  const signupCaptcha = useTurnstile('signup');
+  const captcha = mode === 'signin' ? loginCaptcha : signupCaptcha;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -37,22 +47,36 @@ export default function Auth({ onClose }: AuthModalProps) {
             e.preventDefault();
             try {
               setSubmitting(true);
-              const authUser = mode === 'signin'
-                ? await signIn(email, password)
-                : await signUp(name, email, password);
-
-              const userId = getUserId(authUser);
-
               if (mode === 'signin') {
+                const authUser = await signIn(email, password, captcha.token);
                 toast.success('Signed in successfully');
-                navigate(appendUserId('/dashboard', userId));
+                navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                toast.success('Account created successfully');
-                sessionStorage.setItem('pendingEmail', email);
-                navigate(appendUserId('/verify-email', userId));
+                const normalizedPhone = normalizeNigerianPhone(toInternationalPhone(phone));
+                if (!normalizedPhone) {
+                  setPhoneError(INVALID_PHONE_MESSAGE);
+                  toast.error(INVALID_PHONE_MESSAGE);
+                  return;
+                }
+                const { email: pendingEmail } = await signUp(name, email, password, normalizedPhone, captcha.token);
+                toast.success('Account created. Check your email for the verification code.');
+                sessionStorage.setItem('pendingEmail', pendingEmail);
+                navigate('/verify-email');
               }
               onClose?.();
             } catch (err: unknown) {
+              // Right password, unverified email: the server has sent a fresh code (unless the last one is still valid).
+              if (isEmailNotVerifiedError(err)) {
+                const pendingEmail = err.response.data.email || email;
+                sessionStorage.setItem('pendingEmail', pendingEmail);
+                toast.info(
+                  err.response.data.otpSent
+                    ? 'Please verify your email. We sent you a new code.'
+                    : 'Please verify your email. Enter the code we sent you.',
+                );
+                navigate('/verify-email');
+                return;
+              }
               const message =
                 typeof err === 'object' && err && 'response' in err
                   ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
@@ -61,6 +85,8 @@ export default function Auth({ onClose }: AuthModalProps) {
                     : 'Something went wrong';
               toast.error(message);
             } finally {
+              // Captcha tokens work once.
+              captcha.reset();
               setSubmitting(false);
             }
           }}
@@ -79,6 +105,20 @@ export default function Auth({ onClose }: AuthModalProps) {
                 placeholder="Jane Doe"
               />
             </div>
+          )}
+          {mode === 'signup' && (
+            <PhoneInput
+              id="signup-phone"
+              label="Phone number"
+              value={phone}
+              onChange={(digits) => {
+                setPhone(digits);
+                setPhoneError(null);
+              }}
+              error={phoneError}
+              hint="Nigerian mobile number. You can verify it by SMS after you sign in."
+              required
+            />
           )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -107,10 +147,19 @@ export default function Auth({ onClose }: AuthModalProps) {
               placeholder="••••••••"
             />
           </div>
+          {mode === 'signin' && (
+            <div className="text-right -mt-2">
+              <Link to="/forgot-password" className="text-sm text-gray-600 hover:text-[#12108b] transition-colors">
+                Forgot password?
+              </Link>
+            </div>
+          )}
+          {/* Keyed by mode so the widget is re-created with the right action when switching forms. */}
+          <div key={mode}>{captcha.widget}</div>
           <button
             type="submit"
-            disabled={submitting}
-            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
+            disabled={submitting || !captcha.ready}
+            className={`w-full px-6 py-3 text-white font-semibold rounded-lg transition-colors ${submitting || !captcha.ready ? 'bg-[#12108b]/90 cursor-not-allowed' : 'bg-[#12108b] hover:bg-[#12108b]/90'}`}
           >
             {submitting ? 'Please wait...' : (mode === 'signin' ? 'Sign In' : 'Sign Up')}
           </button>

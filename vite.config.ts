@@ -1,9 +1,10 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { securityHeaders } from './security-headers';
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), securityHeaders(loadEnv(mode, '.', 'VITE_'))],
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
@@ -25,4 +26,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

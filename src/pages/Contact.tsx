@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { toast } from "react-toastify";
 import { contactAPI } from "./lib/api";
+import { useTurnstile } from "../utils/useTurnstile";
 
 export default function ContactPage() {
   const [form, setForm] = useState({
@@ -10,17 +11,19 @@ export default function ContactPage() {
     message: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useTurnstile("contact");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     try {
       setSubmitting(true);
-      const response = await contactAPI.sendMessage(form);
+      const response = await contactAPI.sendMessage({ ...form, turnstileToken: captcha.token });
       toast.success(response.message || "Message sent successfully");
       setForm({ name: "", email: "", subject: "", message: "" });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error?.message || "Failed to send message");
     } finally {
+      captcha.reset();
       setSubmitting(false);
     }
   };
@@ -64,6 +67,7 @@ export default function ContactPage() {
                 <input
                   type="text"
                   placeholder="Your name"
+                  maxLength={100}
                   value={form.name}
                   onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
                   className="rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#12108b]/20"
@@ -71,6 +75,7 @@ export default function ContactPage() {
                 <input
                   type="email"
                   placeholder="Email address"
+                  maxLength={254}
                   value={form.email}
                   onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
                   className="rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#12108b]/20"
@@ -79,19 +84,22 @@ export default function ContactPage() {
               <input
                 type="text"
                 placeholder="Subject"
+                maxLength={150}
                 value={form.subject}
                 onChange={(event) => setForm((current) => ({ ...current, subject: event.target.value }))}
                 className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#12108b]/20"
               />
               <textarea
                 placeholder="Message"
+                maxLength={5000}
                 value={form.message}
                 onChange={(event) => setForm((current) => ({ ...current, message: event.target.value }))}
                 className="min-h-[180px] w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#12108b]/20"
               />
+              {captcha.widget}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !captcha.ready}
                 className="rounded-full bg-[#12108b] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#211eb0]"
               >
                 {submitting ? "Sending..." : "Send Message"}

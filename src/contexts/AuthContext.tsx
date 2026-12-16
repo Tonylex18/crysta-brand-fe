@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { authAPI, User } from '../pages/lib/api';
+import { authAPI, EMAIL_UNVERIFIED_EVENT, SESSION_EXPIRED_EVENT, tokenStorage, User, verificationAPI } from '../pages/lib/api';
 
 type AuthContextType = {
   user: (User & { _id?: string }) | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<User>;
-  signUp: (name: string, email: string, password: string) => Promise<User>;
+  signIn: (email: string, password: string, turnstileToken?: string) => Promise<User>;
+  /** Creates the account and emails an OTP. Does not sign in: call verifyEmail next. */
+  signUp: (name: string, email: string, password: string, phone: string, turnstileToken?: string) => Promise<{ email: string }>;
+  /** Verifies the emailed OTP and signs the user in. */
+  verifyEmail: (email: string, otp: string) => Promise<User>;
   signOut: () => Promise<void>;
 };
 
@@ -31,49 +34,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const cachedUser = localStorage.getItem('authUser');
-    if (cachedUser) {
-      try {
-        setUser(normalizeUser(JSON.parse(cachedUser)));
-      } catch {
-        localStorage.removeItem('authUser');
+    let active = true;
+
+    // Nothing is kept in localStorage: on load, the httpOnly refresh cookie (if any) is
+    // exchanged for an in-memory access token and the signed-in user.
+    authAPI
+      .refreshSession()
+      .then((session) => {
+        if (active && session.user) setUser(normalizeUser(session.user));
+      })
+      .catch(() => {
+        // No cookie, or the session expired/was revoked: browse as a guest.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    // The API layer couldn't refresh the session (expired or revoked): show signed out.
+    const handleSessionExpired = () => {
+      setUser(null);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+
+    // Signed in with an unverified email (sessions from before verification was enforced):
+    // sign out locally and send the user to verify their email.
+    const handleEmailUnverified = (event: Event) => {
+      const email = (event as CustomEvent<{ email?: string }>).detail?.email;
+      if (email) sessionStorage.setItem('pendingEmail', email);
+      tokenStorage.clear();
+      setUser(null);
+      if (window.location.pathname !== '/verify-email') {
+        window.location.assign('/verify-email');
       }
-    }
-    setLoading(false);
+    };
+    window.addEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
+
+    return () => {
+      active = false;
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+      window.removeEventListener(EMAIL_UNVERIFIED_EVENT, handleEmailUnverified);
+    };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const response = await authAPI.signIn(email, password);
-    const token = response.accessToken || response.access_token || response.token;
-    if (token) {
-      localStorage.setItem('authToken', token);
-    }
+  const signIn = async (email: string, password: string, turnstileToken?: string) => {
+    const response = await authAPI.signIn(email, password, turnstileToken);
+    tokenStorage.setAccessToken(response.accessToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
-    localStorage.setItem('authUser', JSON.stringify(normalized));
     return normalized;
   };
 
-  const signUp = async (name: string, email: string, password: string) => {
-    const response = await authAPI.signUp(email, password, name);
-    const token = response.accessToken || response.access_token || response.token;
-    if (token) {
-      localStorage.setItem('authToken', token);
-    }
+  const signUp = async (name: string, email: string, password: string, phone: string, turnstileToken?: string) => {
+    const response = await authAPI.signUp(email, password, name, phone, turnstileToken);
+    return { email: response.email || email };
+  };
+
+  const verifyEmail = async (email: string, otp: string) => {
+    const response = await verificationAPI.verifyEmail(email, otp);
+    tokenStorage.setAccessToken(response.accessToken);
     const normalized = normalizeUser(response.user || response);
     setUser(normalized);
-    localStorage.setItem('authUser', JSON.stringify(normalized));
     return normalized;
   };
 
   const signOut = async () => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('authUser');
-    setUser(null);
+    try {
+      await authAPI.signOut();
+    } catch {
+      // Sign out locally even if the server call fails (e.g. offline or already expired).
+    } finally {
+      tokenStorage.clear();
+      setUser(null);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signUp, verifyEmail, signOut }}>
       {children}
     </AuthContext.Provider>
   );

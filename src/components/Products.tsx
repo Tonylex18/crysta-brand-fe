@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { useWishlist } from '../contexts/WishlistContext';
 import emptyProduct from '../assets/no-product-found.png'
 import StarRating from './ratings/StarRating';
+import { getSecondaryProductImage } from '../pages/lib/product-images';
 
 // Normalize backend product to UI product shape
 type Product = ApiProduct & { id: string; rating?: number };
@@ -274,7 +275,7 @@ export default function Products() {
                         className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
                       />
                       <img
-                        src={(product.images?.find((img) => img && img !== product.image_url) || product.image_url) || ''}
+                        src={getSecondaryProductImage(product)}
                         alt={product.name}
                         className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
                       />

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from './AuthContext';
-import { cartAPI, CartItem, CartResponse } from '../pages/lib/api';
+import { cartAPI, CartItem, CartResponse, tokenStorage } from '../pages/lib/api';
 
 type CartContextType = {
   cartItems: CartItem[];
@@ -22,8 +22,7 @@ type CartContextType = {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const redirectToAuth = () => {
-  localStorage.removeItem('authToken');
-  localStorage.removeItem('authUser');
+  tokenStorage.clear();
   window.location.href = '/auth';
 };
 

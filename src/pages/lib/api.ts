@@ -17,13 +17,141 @@ const publicApi = axios.create({
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('authToken');
+// Session tokens. The access token (15 minutes) is kept in memory only, never in
+// localStorage, so injected scripts can't read it from storage. The refresh token is an
+// httpOnly, SameSite=Strict cookie the browser sends only to /api/user/auth/*; JavaScript
+// never sees it. On page load the app gets a new access token from that cookie.
+let accessToken: string | null = null;
+
+// Keys older builds kept in localStorage; removed on load.
+const LEGACY_STORAGE_KEYS = ['authToken', 'authRefreshToken', 'authUser'];
+if (typeof window !== 'undefined') {
+  LEGACY_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+}
+
+/** Fired when the session can't be refreshed, so the app can show the user as signed out. */
+export const SESSION_EXPIRED_EVENT = 'crysta:session-expired';
+
+/** The API answers 403 with this code when the account's email isn't verified yet. */
+export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
+
+/** Fired (with `detail.email`) when a request is refused because the email isn't verified. */
+export const EMAIL_UNVERIFIED_EVENT = 'crysta:email-unverified';
+
+export const isEmailNotVerifiedError = (
+  error: unknown,
+): error is { response: { data: { code: string; email?: string; otpSent?: boolean } } } =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { response?: { data?: { code?: string } } }).response?.data?.code === EMAIL_NOT_VERIFIED_CODE;
+
+export const tokenStorage = {
+  getAccessToken: () => accessToken,
+  setAccessToken: (token?: string | null) => {
+    accessToken = token || null;
+  },
+  clear: () => {
+    accessToken = null;
+  },
+};
+
+// Separate client for the cookie routes: no interceptors (so a failed refresh can't
+// trigger another refresh), and withCredentials so the httpOnly refresh cookie is sent.
+const refreshClient = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+type RefreshResponse = { accessToken: string; user?: User };
+
+/** The API answers 409 with this code when another tab rotated the refresh cookie first. */
+const REFRESH_RACE_CODE = 'REFRESH_RACE';
+
+// Concurrent 401s share one refresh request instead of each starting their own.
+let refreshInFlight: Promise<RefreshResponse> | null = null;
+
+const postRefresh = async (): Promise<RefreshResponse> => {
+  try {
+    const { data } = await refreshClient.post<RefreshResponse>('user/auth/refresh');
+    return data;
+  } catch (error) {
+    // Another tab refreshed at the same moment; its response set the new cookie. Retry once.
+    if (axios.isAxiosError(error) && error.response?.status === 409 && error.response.data?.code === REFRESH_RACE_CODE) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const { data } = await refreshClient.post<RefreshResponse>('user/auth/refresh');
+      return data;
+    }
+    throw error;
+  }
+};
+
+const refreshSession = (): Promise<RefreshResponse> => {
+  if (!refreshInFlight) {
+    refreshInFlight = postRefresh()
+      .then((data) => {
+        tokenStorage.setAccessToken(data.accessToken);
+        return data;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+};
+
+api.interceptors.request.use(async (config) => {
+  // Right after a page load the session is being restored from the cookie; wait for it
+  // so early requests (e.g. the payment success page) go out signed in.
+  if (!tokenStorage.getAccessToken() && refreshInFlight) {
+    await refreshInFlight.catch(() => undefined);
+  }
+  const token = tokenStorage.getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+// On 401: refresh the session once and retry the request. If the refresh fails the
+// tokens are cleared and the app is told the session expired (browsing keeps working).
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    const isAuthEndpoint = /user\/(login|sign-up|auth\/|verify-user-mail|request-new-otp|forgot-password|reset-password)/.test(originalRequest?.url || '');
+
+    // Signed in but the email isn't verified (older sessions): send the user to verify it.
+    // The login/verify pages handle this code themselves.
+    if (error.response?.status === 403 && isEmailNotVerifiedError(error) && !isAuthEndpoint) {
+      window.dispatchEvent(new CustomEvent(EMAIL_UNVERIFIED_EVENT, { detail: { email: error.response.data.email } }));
+      return Promise.reject(error);
+    }
+
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint) {
+      return Promise.reject(error);
+    }
+
+    // Not signed in on this page: a guest request got 401, there's no session to refresh.
+    if (!tokenStorage.getAccessToken()) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+
+    try {
+      const { accessToken } = await refreshSession();
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      return api(originalRequest);
+    } catch (refreshError) {
+      tokenStorage.clear();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      return Promise.reject(refreshError);
+    }
+  },
+);
 
 type CacheMatcher = string | RegExp;
 type CachedGetOptions = {
@@ -53,10 +181,7 @@ const serializeParams = (params?: Record<string, unknown>) => {
   return search.toString();
 };
 
-const getAuthCacheIdentity = () => {
-  if (typeof window === 'undefined') return 'server';
-  return window.localStorage.getItem('authToken') || 'guest';
-};
+const getAuthCacheIdentity = () => tokenStorage.getAccessToken() || 'guest';
 
 const buildCacheKey = (url: string, options: CachedGetOptions) => {
   const paramString = serializeParams(options.params);
@@ -467,19 +592,25 @@ export const isProductOnSale = (product: Product) => {
 
 // Auth API
 export const authAPI = {
-  signUp: async (email: string, password: string, name?: string, phone?: string) => {
-    const response = await api.post('user/sign-up', { email, password, name, phone });
+  signUp: async (email: string, password: string, name?: string, phone?: string, turnstileToken?: string) => {
+    const response = await api.post('user/sign-up', { email, password, name, phone, turnstileToken }, { withCredentials: true });
     return response.data;
   },
-  signIn: async (email: string, password: string) => {
-    const response = await api.post('user/login', { email, password });
+  signIn: async (email: string, password: string, turnstileToken?: string) => {
+    const response = await api.post('user/login', { email, password, turnstileToken }, { withCredentials: true });
     return response.data;
   },
+  // Ends this session on the server (revokes its refresh-token family) and clears the cookie.
+  signOut: async () => {
+    const response = await refreshClient.post('user/auth/signout');
+    return response.data;
+  },
+  refreshSession,
 };
 
 export const newsletterAPI = {
-  subscribe: async (email: string): Promise<{ success: boolean; message: string }> => {
-    const response = await publicApi.post("newsletter/subscribe", { email });
+  subscribe: async (email: string, turnstileToken?: string): Promise<{ success: boolean; message: string }> => {
+    const response = await publicApi.post("newsletter/subscribe", { email, turnstileToken });
     return response.data;
   },
 };
@@ -490,6 +621,7 @@ export const contactAPI = {
     email: string;
     subject: string;
     message: string;
+    turnstileToken?: string;
   }): Promise<{ success: boolean; message: string; contact_message: ContactMessage }> => {
     const response = await publicApi.post("contact", payload);
     return response.data;
@@ -524,13 +656,56 @@ export const userAPI = {
 
 // Email verification API
 export const verificationAPI = {
+  // A correct OTP verifies the email and returns the session (tokens + user).
   verifyEmail: async (email: string, otp: string | number) => {
-    const response = await api.post('user/verify-user-mail', { email, otp });
+    const response = await api.post('user/verify-user-mail', { email, otp }, { withCredentials: true });
     return response.data;
   },
-  resendOtp: async (email: string) => {
-    const response = await api.post('user/request-new-otp', { email });
+  resendOtp: async (email: string, turnstileToken?: string) => {
+    const response = await api.post('user/request-new-otp', { email, turnstileToken });
     return response.data;
+  },
+};
+
+// Forgot password: an emailed 6-digit code, then code + new password. The first call answers
+// the same whether or not the account exists.
+export const passwordResetAPI = {
+  requestCode: async (email: string, turnstileToken?: string) => {
+    const response = await api.post('user/forgot-password', { email, turnstileToken });
+    return response.data as { success: boolean; message: string };
+  },
+  reset: async (email: string, code: string, newPassword: string) => {
+    const response = await api.post('user/reset-password', { email, code, newPassword });
+    return response.data as { success: boolean; message: string };
+  },
+};
+
+// Phone verification (SMS). Fired with { phoneVerified } when the status changes, so the banner updates at once.
+export const PHONE_STATUS_EVENT = 'crysta:phone-status';
+export const announcePhoneStatus = (phoneVerified: boolean) =>
+  window.dispatchEvent(new CustomEvent(PHONE_STATUS_EVENT, { detail: { phoneVerified } }));
+export type PhoneStatus = { phone: string | null; phoneVerified: boolean };
+type PhoneResponse = { success: boolean; message: string; phone?: string; phoneVerified?: boolean };
+
+export const phoneAPI = {
+  // Read from the profile endpoint, uncached, so it reflects a verification straight away.
+  getStatus: async (): Promise<PhoneStatus> => {
+    const response = await api.get('user/profile');
+    const user = response.data?.user ?? {};
+    return { phone: typeof user.phone === 'string' ? user.phone : null, phoneVerified: user.phoneVerified === true };
+  },
+  sendCode: async () => {
+    const response = await api.post('user/phone/send-code');
+    return response.data as PhoneResponse;
+  },
+  verify: async (code: string) => {
+    const response = await api.post('user/phone/verify', { code });
+    return response.data as PhoneResponse;
+  },
+  // Adds or changes the number; needs the account password and resets verification.
+  change: async (phone: string, password: string) => {
+    const response = await api.put('user/phone', { phone, password });
+    return response.data as PhoneResponse;
   },
 };
 

@@ -9,9 +9,17 @@ import f2 from '../assets/features/f2.png'
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart, cartSubtotalKobo } = useCart();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const userId = getUserId(user);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
