@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
 import { announcePhoneStatus, phoneAPI, PhoneStatus } from './lib/api';
-import { formatNigerianPhone, INVALID_PHONE_MESSAGE, normalizeNigerianPhone } from '../utils/phone';
+import { formatNigerianPhone, INVALID_PHONE_MESSAGE, normalizeNigerianPhone, toInternationalPhone } from '../utils/phone';
+import PhoneInput from '../components/PhoneInput';
 
 const errorMessage = (err: unknown) =>
   (typeof err === 'object' && err && 'response' in err
@@ -22,7 +23,9 @@ export default function VerifyPhone() {
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
   const [changing, setChanging] = useState(false);
+  // National digits only (e.g. 8031234567); +234 is added when sending.
   const [newPhone, setNewPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -72,8 +75,9 @@ export default function VerifyPhone() {
 
   const changeNumber = (e: React.FormEvent) => {
     e.preventDefault();
-    const phone = normalizeNigerianPhone(newPhone);
+    const phone = normalizeNigerianPhone(toInternationalPhone(newPhone));
     if (!phone) {
+      setPhoneError(INVALID_PHONE_MESSAGE);
       toast.error(INVALID_PHONE_MESSAGE);
       return;
     }
@@ -103,20 +107,20 @@ export default function VerifyPhone() {
                 ? 'Enter your new number. You will need to verify it again.'
                 : 'Add a Nigerian mobile number to your account.'}
             </p>
-            <div>
-              <label htmlFor="new-phone" className="block text-sm font-medium text-gray-700 mb-2">Phone number</label>
-              <input
-                id="new-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                required
-                className={inputClass}
-                placeholder="0803 123 4567"
-              />
-            </div>
+            <PhoneInput
+              id="new-phone"
+              label="Phone number"
+              value={newPhone}
+              onChange={(digits) => {
+                setNewPhone(digits);
+                setPhoneError(null);
+              }}
+              error={phoneError}
+              required
+            />
+            {/* Tells password managers which account this password belongs to, so they don't
+                take the phone number for the username or offer saved logins in it. */}
+            <input type="email" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
             <div>
               <label htmlFor="phone-password" className="block text-sm font-medium text-gray-700 mb-2">Your password</label>
               <input

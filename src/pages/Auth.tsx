@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
 import { isEmailNotVerifiedError } from './lib/api';
 import { useTurnstile } from '../utils/useTurnstile';
-import { INVALID_PHONE_MESSAGE, normalizeNigerianPhone } from '../utils/phone';
+import { INVALID_PHONE_MESSAGE, normalizeNigerianPhone, toInternationalPhone } from '../utils/phone';
+import PhoneInput from '../components/PhoneInput';
 
 type AuthModalProps = {
   onClose?: () => void;
@@ -16,7 +17,9 @@ export default function Auth({ onClose }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  // National digits only (e.g. 8031234567); +234 is added when sending.
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const { signIn, signUp } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -49,8 +52,9 @@ export default function Auth({ onClose }: AuthModalProps) {
                 toast.success('Signed in successfully');
                 navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                const normalizedPhone = normalizeNigerianPhone(phone);
+                const normalizedPhone = normalizeNigerianPhone(toInternationalPhone(phone));
                 if (!normalizedPhone) {
+                  setPhoneError(INVALID_PHONE_MESSAGE);
                   toast.error(INVALID_PHONE_MESSAGE);
                   return;
                 }
@@ -103,23 +107,18 @@ export default function Auth({ onClose }: AuthModalProps) {
             </div>
           )}
           {mode === 'signup' && (
-            <div>
-              <label htmlFor="signup-phone" className="block text-sm font-medium text-gray-700 mb-2">
-                Phone number
-              </label>
-              <input
-                id="signup-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={e => setPhone(e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#12108b]"
-                placeholder="0803 123 4567"
-              />
-              <p className="mt-1 text-xs text-gray-500">Nigerian mobile number. You can verify it by SMS after you sign in.</p>
-            </div>
+            <PhoneInput
+              id="signup-phone"
+              label="Phone number"
+              value={phone}
+              onChange={(digits) => {
+                setPhone(digits);
+                setPhoneError(null);
+              }}
+              error={phoneError}
+              hint="Nigerian mobile number. You can verify it by SMS after you sign in."
+              required
+            />
           )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
