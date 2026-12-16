@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
 import { isEmailNotVerifiedError } from './lib/api';
 import { useTurnstile } from '../utils/useTurnstile';
+import { INVALID_PHONE_MESSAGE, normalizeNigerianPhone } from '../utils/phone';
 
 type AuthModalProps = {
   onClose?: () => void;
@@ -15,6 +16,7 @@ export default function Auth({ onClose }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const { signIn, signUp } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -47,7 +49,12 @@ export default function Auth({ onClose }: AuthModalProps) {
                 toast.success('Signed in successfully');
                 navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                const { email: pendingEmail } = await signUp(name, email, password, captcha.token);
+                const normalizedPhone = normalizeNigerianPhone(phone);
+                if (!normalizedPhone) {
+                  toast.error(INVALID_PHONE_MESSAGE);
+                  return;
+                }
+                const { email: pendingEmail } = await signUp(name, email, password, normalizedPhone, captcha.token);
                 toast.success('Account created. Check your email for the verification code.');
                 sessionStorage.setItem('pendingEmail', pendingEmail);
                 navigate('/verify-email');
@@ -93,6 +100,25 @@ export default function Auth({ onClose }: AuthModalProps) {
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#12108b]"
                 placeholder="Jane Doe"
               />
+            </div>
+          )}
+          {mode === 'signup' && (
+            <div>
+              <label htmlFor="signup-phone" className="block text-sm font-medium text-gray-700 mb-2">
+                Phone number
+              </label>
+              <input
+                id="signup-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#12108b]"
+                placeholder="0803 123 4567"
+              />
+              <p className="mt-1 text-xs text-gray-500">Nigerian mobile number. You can verify it by SMS after you sign in.</p>
             </div>
           )}
           <div>

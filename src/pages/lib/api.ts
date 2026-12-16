@@ -680,6 +680,35 @@ export const passwordResetAPI = {
   },
 };
 
+// Phone verification (SMS). Fired with { phoneVerified } when the status changes, so the banner updates at once.
+export const PHONE_STATUS_EVENT = 'crysta:phone-status';
+export const announcePhoneStatus = (phoneVerified: boolean) =>
+  window.dispatchEvent(new CustomEvent(PHONE_STATUS_EVENT, { detail: { phoneVerified } }));
+export type PhoneStatus = { phone: string | null; phoneVerified: boolean };
+type PhoneResponse = { success: boolean; message: string; phone?: string; phoneVerified?: boolean };
+
+export const phoneAPI = {
+  // Read from the profile endpoint, uncached, so it reflects a verification straight away.
+  getStatus: async (): Promise<PhoneStatus> => {
+    const response = await api.get('user/profile');
+    const user = response.data?.user ?? {};
+    return { phone: typeof user.phone === 'string' ? user.phone : null, phoneVerified: user.phoneVerified === true };
+  },
+  sendCode: async () => {
+    const response = await api.post('user/phone/send-code');
+    return response.data as PhoneResponse;
+  },
+  verify: async (code: string) => {
+    const response = await api.post('user/phone/verify', { code });
+    return response.data as PhoneResponse;
+  },
+  // Adds or changes the number; needs the account password and resets verification.
+  change: async (phone: string, password: string) => {
+    const response = await api.put('user/phone', { phone, password });
+    return response.data as PhoneResponse;
+  },
+};
+
 // Locations API
 export const locationsAPI = {
   getStates: async (): Promise<{ states: LocationState[] }> => {

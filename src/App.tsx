@@ -16,6 +16,7 @@ import Banner from './components/Banner';
 import FlashSaleBanner from './components/FlashSaleBanner';
 import Newsletter from './components/Newsletter';
 import PagePreloader from './components/PagePreloader';
+import PhoneVerifyBanner from './components/PhoneVerifyBanner';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -28,6 +29,7 @@ const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess'));
 const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const Verifyemail = lazy(() => import('./pages/Verify.email'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const VerifyPhone = lazy(() => import('./pages/VerifyPhone'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const DeliveryFee = lazy(() => import('./pages/DeliveryFee'));
 const Wishlist = lazy(() => import('./pages/Wishlist'));
@@ -64,6 +66,7 @@ function App() {
             <div className="min-h-screen bg-white">
               <ToastContainer position="top-right" autoClose={3000} hideProgressBar theme="colored" />
               <Navigation />
+              <PhoneVerifyBanner />
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                   <Route path="/" element={
@@ -88,6 +91,7 @@ function App() {
                   <Route path='/checkout/success' element={<CheckoutSuccess />} />
                   <Route path='/verify-email' element={<Verifyemail />} />
                   <Route path='/forgot-password' element={<ForgotPassword />} />
+                  <Route path='/verify-phone' element={<VerifyPhone />} />
                   <Route path='/dashboard' element={<Dashboard />} />
                   <Route path='/delivery-fee' element={<DeliveryFee />} />
                   <Route path='/product/:id' element={<ProductDetails />} />
