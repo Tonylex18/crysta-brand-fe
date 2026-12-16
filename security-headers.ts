@@ -9,9 +9,11 @@ import type { Plugin } from 'vite';
 //   which CSP doesn't restrict; these entries keep the inline popup working too.
 // - Cloudflare Turnstile: captcha on signup, OTP resend, contact and newsletter.
 // - Unsplash / Pexels: a few static images on the home page.
+// - Cloudinary: product and category images uploaded through the admin.
 const PAYSTACK_SCRIPT = 'https://js.paystack.co';
 const PAYSTACK_CHECKOUT = 'https://checkout.paystack.com';
 const TURNSTILE = 'https://challenges.cloudflare.com';
+const CLOUDINARY_IMAGES = 'https://res.cloudinary.com';
 const STATIC_IMAGE_HOSTS = ['https://images.unsplash.com', 'https://images.pexels.com'];
 
 type Env = Record<string, string | undefined>;
@@ -36,7 +38,7 @@ export const buildSecurityHeaders = (env: Env): Record<string, string> => {
     'script-src': ["'self'", PAYSTACK_SCRIPT, TURNSTILE],
     // Inline styles only (React/animation style attributes, toast styles). No inline scripts.
     'style-src': ["'self'", "'unsafe-inline'"],
-    'img-src': ["'self'", 'data:', 'blob:', api, ...STATIC_IMAGE_HOSTS, ...extraImages],
+    'img-src': ["'self'", 'data:', 'blob:', api, CLOUDINARY_IMAGES, ...STATIC_IMAGE_HOSTS, ...extraImages],
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", api],
     'frame-src': [PAYSTACK_CHECKOUT, TURNSTILE],
