@@ -740,6 +740,14 @@ export const productsAPI = {
   getByCategory: async (categoryId: string): Promise<ApiCollectionResponse<Product>> => {
     return cachedGet(publicApi, `products/category/${categoryId}`, { scope: 'public', ttlMs: 60_000 });
   },
+  /** Visible, in-stock products for these ids (at most 20), in the same order. */
+  getByIds: async (ids: string[]): Promise<ApiCollectionResponse<Product>> => {
+    return cachedGet(publicApi, 'products/by-ids', { params: { ids: ids.join(',') }, scope: 'public', ttlMs: 30_000 });
+  },
+  /** The running flash sale and in-stock products at its price; `active` is false when none runs. */
+  getFlashSalePicks: async (limit = 12): Promise<{ success: boolean; active: boolean; flash_sale: FlashSale | null; data: Product[] }> => {
+    return cachedGet(publicApi, 'products/flash-sale-picks', { params: { limit }, scope: 'public', ttlMs: 30_000 });
+  },
 };
 
 export const flashSalesAPI = {

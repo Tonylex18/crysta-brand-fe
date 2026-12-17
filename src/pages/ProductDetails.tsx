@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { recordView } from '../personalisation/storage';
 import {
   getProductCompareAtPrice,
   getProductDisplayPrice,
@@ -74,6 +75,8 @@ export default function ProductDetails() {
         const gallery = buildProductGallery(normalized);
         if (mounted) {
           setProduct(normalized);
+          // Remembered for "Recently viewed" only if the visitor allowed it (see personalisation/storage).
+          recordView(String(data.id || data._id));
           setSelectedImage(gallery[0] || '');
           setSelectedColor(normalized.colors?.[0] || null);
           setSelectedSize(normalized.sizes?.[0] || null);
