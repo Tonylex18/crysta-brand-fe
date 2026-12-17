@@ -22,6 +22,9 @@ export default function Wishlist() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const userId = getUserId(user);
+  const totalValue = useMemo(() => {
+    return items.reduce((sum, item) => sum + getProductPrice(item.product), 0);
+  }, [items]);
 
 
   if (!user) {
@@ -48,10 +51,6 @@ export default function Wishlist() {
       </div>
     );
   }
-
-  const totalValue = useMemo(() => {
-    return items.reduce((sum, item) => sum + getProductPrice(item.product), 0);
-  }, [items]);
 
   if (loading) {
     return (
