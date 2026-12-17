@@ -32,7 +32,7 @@ export default function ProductRail({ title, eyebrow, products, actions, classNa
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             {eyebrow && <p className="text-xs uppercase tracking-[0.3em] text-gray-500">{eyebrow}</p>}
-            <h2 className="text-2xl font-semibold text-gray-900">{title}</h2>
+            <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">{title}</h2>
           </div>
           {actions && <div className="flex items-center gap-4 text-sm">{actions}</div>}
         </div>
@@ -41,8 +41,8 @@ export default function ProductRail({ title, eyebrow, products, actions, classNa
             const id = String(product.id || product._id || '');
             const onSale = isProductOnSale(product);
             return (
-              <li key={id} className="w-40 shrink-0 snap-start sm:w-48">
-                <Link to={`/product/${id}`} className="group block rounded-2xl bg-white p-3 shadow-sm transition hover:shadow-md">
+              <li key={id} className="flex w-40 shrink-0 snap-start sm:w-48">
+                <Link to={`/product/${id}`} className="group flex w-full flex-col rounded-2xl bg-white p-3 shadow-sm transition hover:shadow-md">
                   <div className="relative aspect-[4/5] overflow-hidden rounded-xl">
                     {product.image_url && (
                       <img
@@ -56,11 +56,12 @@ export default function ProductRail({ title, eyebrow, products, actions, classNa
                       <span className="absolute left-2 top-2 z-10 rounded-full bg-[#991b1b] px-2 py-0.5 text-[11px] font-semibold text-white">Sale</span>
                     )}
                   </div>
-                  <h3 className="mt-3 line-clamp-2 text-sm font-medium text-gray-900">{product.name}</h3>
-                  <p className="mt-1 text-sm font-semibold text-gray-900">
+                  {/* Always two lines tall, so a short name and a long one give cards of the same height. */}
+                  <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] text-[13px] font-medium leading-5 text-gray-900 sm:text-sm">{product.name}</h3>
+                  <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1 text-sm font-semibold text-gray-900">
                     {formatNaira(getProductDisplayPrice(product))}
                     {onSale && (
-                      <span className="ml-2 text-xs font-normal text-gray-400 line-through">
+                      <span className="text-xs font-normal text-gray-400 line-through">
                         {formatNaira(getProductCompareAtPrice(product) || 0)}
                       </span>
                     )}
