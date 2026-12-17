@@ -28,7 +28,7 @@ export default function Footer() {
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success('Thank you for subscribing to the Crysta Club!');
+    toast.success('Thank you for subscribing to the enewa_collection Club!');
     setEmail('');
   };
 
