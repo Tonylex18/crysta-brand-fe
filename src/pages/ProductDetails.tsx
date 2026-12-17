@@ -418,11 +418,11 @@ export default function ProductDetails() {
                   onClick={() => navigate(`/product/${itemId}`)}
                   className="text-left bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md transition"
                 >
-                  <div className="bg-gray-100 rounded-xl h-44 flex items-center justify-center mb-3 overflow-hidden">
+                  <div className="relative mb-3 aspect-[4/5] overflow-hidden rounded-xl">
                     {item.image_url ? (
-                      <img src={item.image_url} alt={item.name} className="max-h-36 object-contain" />
+                      <img src={item.image_url} alt={item.name} loading="lazy" className="h-full w-full object-cover object-center" />
                     ) : (
-                      <div className="text-gray-400 text-sm">No image</div>
+                      <div className="flex h-full w-full items-center justify-center text-sm text-gray-400">No image</div>
                     )}
                   </div>
                   <div className="font-semibold text-gray-900 mb-1">{item.name}</div>

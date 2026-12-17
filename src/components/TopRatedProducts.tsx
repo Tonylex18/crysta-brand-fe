@@ -124,7 +124,7 @@ export default function TopRatedProducts({ heading }: { heading: SectionHeading 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
             {[...Array(5)].map((_, index) => (
               <div key={index} className="animate-pulse rounded-[28px] bg-white p-4 shadow-sm">
-                <div className="mb-4 aspect-square rounded-2xl bg-gray-200" />
+                <div className="mb-4 aspect-[4/5] rounded-2xl bg-gray-200" />
                 <div className="mb-2 h-4 w-3/4 rounded bg-gray-200" />
                 <div className="h-4 w-1/2 rounded bg-gray-200" />
               </div>
@@ -146,7 +146,7 @@ export default function TopRatedProducts({ heading }: { heading: SectionHeading 
                 className="group cursor-pointer rounded-[28px] bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 onClick={() => navigate(`/product/${product.id}`)}
               >
-                <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#f4f0e8]">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">
                   <div className="absolute left-3 top-3 z-10 rounded-full bg-amber-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white">
                     Top Rated
                   </div>
@@ -163,7 +163,8 @@ export default function TopRatedProducts({ heading }: { heading: SectionHeading 
                   <img
                     src={product.image_url || ''}
                     alt={product.name}
-                    className="h-full w-full object-contain transition duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
                   />
                 </div>
                 <div className="mt-4">

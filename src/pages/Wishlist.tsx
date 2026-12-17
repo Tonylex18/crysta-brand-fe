@@ -112,10 +112,10 @@ export default function Wishlist() {
                   className="group rounded-3xl bg-white p-4 shadow-sm hover:shadow-md transition cursor-pointer"
                   onClick={() => navigate(`/product/${product.id || product._id}`)}
                 >
-                  <div className="relative aspect-[4/5] rounded-2xl bg-[#f3f3f3] overflow-hidden flex items-center justify-center">
-                    <img src={product.image_url || ''} alt={product.name} className="h-full w-full object-contain" />
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">
+                    <img src={product.image_url || ''} alt={product.name} loading="lazy" className="h-full w-full object-cover object-center" />
                     <button
-                      className="absolute right-3 top-3 rounded-full bg-white p-2 shadow hover:bg-gray-100"
+                      className="absolute right-3 top-3 z-10 rounded-full bg-white p-2 shadow hover:bg-gray-100"
                       onClick={(event) => {
                         event.stopPropagation();
                         remove(product.id || product._id || '');

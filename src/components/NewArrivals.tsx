@@ -132,7 +132,7 @@ export default function NewArrivals({ heading }: { heading: SectionHeading }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="animate-pulse bg-white rounded-3xl p-4 shadow-sm">
-                <div className="aspect-square bg-gray-200 rounded-2xl mb-4" />
+                <div className="aspect-[4/5] bg-gray-200 rounded-2xl mb-4" />
                 <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
                 <div className="h-4 bg-gray-200 rounded w-1/2" />
               </div>
@@ -154,26 +154,28 @@ export default function NewArrivals({ heading }: { heading: SectionHeading }) {
                 className="group bg-white rounded-3xl p-4 shadow-sm hover:shadow-md transition cursor-pointer"
                 onClick={() => navigate(`/product/${product.id}`)}
               >
-                <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#f3f3f3] flex items-center justify-center [perspective:1000px]">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl [perspective:1000px]">
                   {(product.stock ?? 0) <= 0 && (
                     <span className="absolute left-3 top-3 rounded-full bg-gray-900 px-3 py-1 text-xs text-white z-10">
                       Out of stock
                     </span>
                   )}
-                  <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)_scale(1)] group-hover:[transform:rotateY(180deg)_scale(0.95)]">
+                  <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)] group-hover:[transform:rotateY(180deg)]">
                     <img
                       src={product.image_url || ''}
                       alt={product.name}
-                      className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden]"
                     />
                     <img
                       src={getSecondaryProductImage(product)}
                       alt={product.name}
-                      className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden] [transform:rotateY(180deg)]"
                     />
                   </div>
                   <button
-                    className="absolute top-3 right-3 bg-white rounded-full p-2 shadow hover:bg-gray-100 transition"
+                    className="absolute top-3 right-3 z-10 bg-white rounded-full p-2 shadow hover:bg-gray-100 transition"
                     aria-label="Add to wishlist"
                     onClick={(e) => handleWishlistToggle(product, e)}
                   >
