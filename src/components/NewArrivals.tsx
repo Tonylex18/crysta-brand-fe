@@ -15,13 +15,14 @@ import {
 import { useWishlist } from '../contexts/WishlistContext';
 import StarRating from './ratings/StarRating';
 import { getSecondaryProductImage } from '../pages/lib/product-images';
+import type { SectionHeading } from '../content/types';
 
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
-export default function NewArrivals() {
+export default function NewArrivals({ heading }: { heading: SectionHeading }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
@@ -115,8 +116,9 @@ export default function NewArrivals() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-10">
           <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-gray-500">Fresh picks</p>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-gray-900">New Arrivals</h2>
+            {heading.eyebrow && <p className="text-sm uppercase tracking-[0.3em] text-gray-500">{heading.eyebrow}</p>}
+            {heading.heading && <h2 className="text-3xl sm:text-4xl font-semibold text-gray-900">{heading.heading}</h2>}
+            {heading.intro && <p className="mt-2 max-w-2xl text-sm text-gray-600">{heading.intro}</p>}
           </div>
           <button
             className="text-sm font-semibold text-gray-900 border-b-2 border-gray-900 pb-1 hover:text-gray-600 hover:border-gray-600 transition"

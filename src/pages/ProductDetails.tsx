@@ -13,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import StarRating from '../components/ratings/StarRating';
 import { buildProductGallery } from './lib/product-images';
+import { useSiteContent } from '../content/context';
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
@@ -25,6 +26,7 @@ type Product = ApiProduct & {
 };
 
 export default function ProductDetails() {
+  const { notices } = useSiteContent().settings;
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
@@ -312,17 +314,22 @@ export default function ProductDetails() {
                 Add to Cart
               </button>
             </div>
-{/* 
-            <div className="space-y-3">
-              <div className="border rounded-xl p-4">
-                <p className="text-sm font-semibold text-gray-900">Free Delivery</p>
-                <p className="text-xs text-gray-500">Enter your postal code for delivery availability</p>
+            {(notices.delivery || notices.returns) && (
+              <div className="space-y-3">
+                {notices.delivery && (
+                  <div className="border rounded-xl p-4">
+                    <p className="text-sm font-semibold text-gray-900">Delivery</p>
+                    <p className="text-xs text-gray-500">{notices.delivery}</p>
+                  </div>
+                )}
+                {notices.returns && (
+                  <div className="border rounded-xl p-4">
+                    <p className="text-sm font-semibold text-gray-900">Returns</p>
+                    <p className="text-xs text-gray-500">{notices.returns}</p>
+                  </div>
+                )}
               </div>
-              <div className="border rounded-xl p-4">
-                <p className="text-sm font-semibold text-gray-900">Return Delivery</p>
-                <p className="text-xs text-gray-500">Free 30 days delivery returns. Details</p>
-              </div>
-            </div> */}
+            )}
           </div>
         </div>
       </div>

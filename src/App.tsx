@@ -3,17 +3,11 @@ import { AuthProvider } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
 import { WishlistProvider } from './contexts/WishlistContext';
 import Navigation from './components/Navigation';
-import Products from './components/Products';
-import NewArrivals from './components/NewArrivals';
-import TopRatedProducts from './components/TopRatedProducts';
-import Collections from './components/Collections';
-import BrandStory from './components/BrandStory';
 // import Testimonials from './components/Testimonials';
 import Footer from './components/Footer';
-import HeroSection from './components/Hero';
-import Features from './components/Features';
-import Banner from './components/Banner';
-import FlashSaleBanner from './components/FlashSaleBanner';
+import HomePage from './pages/Home';
+import { ContentProvider } from './content/ContentProvider';
+import { AnnouncementBar, PreviewBanner } from './components/SiteBars';
 import Newsletter from './components/Newsletter';
 import PagePreloader from './components/PagePreloader';
 import PhoneVerifyBanner from './components/PhoneVerifyBanner';
@@ -36,6 +30,8 @@ const Wishlist = lazy(() => import('./pages/Wishlist'));
 const AboutPage = lazy(() => import('./pages/About'));
 const ContactPage = lazy(() => import('./pages/Contact'));
 const FaqPage = lazy(() => import('./pages/Faq'));
+const ContentPageView = lazy(() => import('./pages/ContentPage'));
+const PreviewPage = lazy(() => import('./pages/Preview'));
 
 function RouteFallback() {
   return <PagePreloader label="Loading the next page" />;
@@ -63,27 +59,16 @@ function App() {
       <WishlistProvider>
         <CartProvider>
           <Router>
+            <ContentProvider>
             <div className="min-h-screen bg-white">
               <ToastContainer position="top-right" autoClose={3000} hideProgressBar theme="colored" />
+              <PreviewBanner />
+              <AnnouncementBar />
               <Navigation />
               <PhoneVerifyBanner />
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
-                  <Route path="/" element={
-                    <>
-                      <HeroSection />
-                      <Features />
-                      <TopRatedProducts />
-                      <Products />
-                      <FlashSaleBanner />
-                      <NewArrivals />
-                      <Banner />
-                      <Collections />
-                      <BrandStory />
-                      {/* <Testimonials /> */}
-                     
-                    </>
-                  } />
+                  <Route path="/" element={<HomePage />} />
                   <Route path="/auth" element={<Auth />} />
                   <Route path='/cart' element={<CartPage />} />
                   <Route path='/wishlist' element={<Wishlist />} />
@@ -99,11 +84,14 @@ function App() {
                   <Route path='/about' element={<AboutPage />} />
                   <Route path='/faq' element={<FaqPage />} />
                   <Route path='/contact' element={<ContactPage />} />
+                  <Route path='/pages/:slug' element={<ContentPageView />} />
+                  <Route path='/preview' element={<PreviewPage />} />
                 </Routes>
               </Suspense>
               <Newsletter />
               <Footer />
             </div>
+            </ContentProvider>
           </Router>
         </CartProvider>
       </WishlistProvider>

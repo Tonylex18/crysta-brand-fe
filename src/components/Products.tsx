@@ -16,12 +16,13 @@ import { useWishlist } from '../contexts/WishlistContext';
 import emptyProduct from '../assets/no-product-found.png'
 import StarRating from './ratings/StarRating';
 import { getSecondaryProductImage } from '../pages/lib/product-images';
+import type { SectionHeading } from '../content/types';
 
 // Normalize backend product to UI product shape
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
 
-export default function Products() {
+export default function Products({ heading }: { heading: SectionHeading }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [priceFilter, setPriceFilter] = useState<string>('all');
@@ -218,9 +219,9 @@ export default function Products() {
             viewport={{ once: true }}
             className="mb-8"
           >
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">
-              Featured Products
-            </h2>
+            {heading.eyebrow && <p className="text-sm uppercase tracking-[0.3em] text-gray-500">{heading.eyebrow}</p>}
+            {heading.heading && <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">{heading.heading}</h2>}
+            {heading.intro && <p className="max-w-2xl text-sm text-gray-600">{heading.intro}</p>}
           </motion.div>
               
           {loading ? (

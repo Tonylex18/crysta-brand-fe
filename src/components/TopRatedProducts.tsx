@@ -14,13 +14,14 @@ import {
   Product as ApiProduct,
 } from '../pages/lib/api';
 import StarRating from './ratings/StarRating';
+import type { SectionHeading } from '../content/types';
 
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
-export default function TopRatedProducts() {
+export default function TopRatedProducts({ heading }: { heading: SectionHeading }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -107,11 +108,9 @@ export default function TopRatedProducts() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 flex items-end justify-between gap-4">
           <div>
-            <p className="text-sm uppercase tracking-[0.32em] text-amber-700">Customer favourites</p>
-            <h2 className="mt-3 text-3xl font-semibold text-gray-900 sm:text-4xl">Top Rated Products</h2>
-            <p className="mt-3 max-w-2xl text-sm text-gray-600">
-              The highest-rated pieces customers keep coming back for.
-            </p>
+            {heading.eyebrow && <p className="text-sm uppercase tracking-[0.32em] text-amber-700">{heading.eyebrow}</p>}
+            {heading.heading && <h2 className="mt-3 text-3xl font-semibold text-gray-900 sm:text-4xl">{heading.heading}</h2>}
+            {heading.intro && <p className="mt-3 max-w-2xl text-sm text-gray-600">{heading.intro}</p>}
           </div>
           <button
             className="text-sm font-semibold text-gray-900 border-b-2 border-gray-900 pb-1 hover:text-gray-600 hover:border-gray-600 transition"

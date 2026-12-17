@@ -17,8 +17,10 @@ import {
   SavedAddress,
 } from './lib/api';
 import { appendUserId, getUserId } from '../utils/navigation';
+import { useSiteContent } from '../content/context';
 
 export default function CheckoutPage() {
+  const { notices } = useSiteContent().settings;
   const { user, loading: authLoading } = useAuth();
   const { cartItems, cartSubtotalKobo, cartUpdatedAt } = useCart();
   const navigate = useNavigate();
@@ -462,6 +464,7 @@ export default function CheckoutPage() {
 
           <div className="bg-white rounded-lg border border-gray-200 p-6">
             <h2 className="text-xl font-semibold mb-4">Step B: Choose Shipping</h2>
+            {notices.delivery && <p className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">{notices.delivery}</p>}
             {shippingOptions.length === 0 ? (
               <p className="text-gray-500 text-sm">
                 {checkoutStatus === 'awaiting_payment'

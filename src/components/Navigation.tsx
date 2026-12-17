@@ -7,8 +7,10 @@ import { useWishlist } from "../contexts/WishlistContext";
 import { appendUserId, getUserId } from "../utils/navigation";
 import { categoriesAPI, productsAPI, resolveImageUrl, subcategoriesAPI } from "../pages/lib/api";
 import CategoryDropdown from "./category/CategoryDropdown";
+import { useSiteContent } from "../content/context";
 
 const Navigation = () => {
+  const { store } = useSiteContent().settings;
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -275,10 +277,10 @@ const Navigation = () => {
           <div className="relative flex items-center justify-between h-16">
             <button onClick={() => navigate(appendUserId('/', userId))} className="hidden lg:flex items-center space-x-3">
               <div className="w-10 h-10 rounded-lg flex items-center justify-center">
-                <ShoppingCart className="w-7 h-7 text-gray-900" />
+                {store.logoUrl ? <img src={store.logoUrl} alt="" className="h-10 w-10 object-contain" /> : <ShoppingCart className="w-7 h-7 text-gray-900" />}
               </div>
               <div className="leading-tight">
-                <div className="text-xl font-bold text-gray-900">Crysta</div>
+                <div className="text-xl font-bold text-gray-900">{store.name}</div>
                 <div className="text-xs text-gray-500 -mt-1">Shop</div>
               </div>
             </button>
@@ -380,9 +382,9 @@ const Navigation = () => {
                 className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2"
                 aria-label="Go to homepage"
               >
-                <ShoppingCart className="w-8 h-8 text-gray-900" />
+                {store.logoUrl ? <img src={store.logoUrl} alt="" className="h-8 w-8 object-contain" /> : <ShoppingCart className="w-8 h-8 text-gray-900" />}
                 <div className="leading-tight text-center">
-                  <div className="text-xl font-bold text-gray-900">Crysta</div>
+                  <div className="text-xl font-bold text-gray-900">{store.name}</div>
                   <div className="text-[11px] text-gray-500 -mt-1">Shop</div>
                 </div>
               </button>
