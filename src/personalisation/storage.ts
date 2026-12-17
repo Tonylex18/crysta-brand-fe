@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ConsentChoice = 'granted' | 'denied';
 type StoredConsent = { v: 1; choice: ConsentChoice; at: string };
-type ViewEntry = { id: string; at: string };
+export type ViewEntry = { id: string; at: string };
 type StoredHistory = { v: 1; views: ViewEntry[] };
 
 const read = <T,>(key: string): T | null => {
@@ -49,6 +49,13 @@ export const getConsent = (): ConsentChoice | null => {
   return stored.choice;
 };
 
+/** When this device's current choice was made (ms), or null if there is none. */
+export const getConsentTime = (): number | null => {
+  if (getConsent() === null) return null;
+  const at = Date.parse(read<StoredConsent>(CONSENT_KEY)?.at ?? '');
+  return Number.isFinite(at) ? at : null;
+};
+
 /** Saves the choice. Declining also deletes any history already kept on this device. */
 export const setConsent = (choice: ConsentChoice) => {
   write(CONSENT_KEY, { v: 1, choice, at: new Date().toISOString() } satisfies StoredConsent);
@@ -59,6 +66,16 @@ export const setConsent = (choice: ConsentChoice) => {
 /** Forgets the choice so the notice shows again ("Privacy choices" in the footer). */
 export const resetConsent = () => {
   write(CONSENT_KEY, null);
+  notify();
+};
+
+/**
+ * The account turned personalisation off after this device allowed it: forget this device's
+ * choice and its history, so nothing is sent and the notice asks again.
+ */
+export const forgetWithdrawnConsent = () => {
+  write(CONSENT_KEY, null);
+  write(HISTORY_KEY, null);
   notify();
 };
 
@@ -78,6 +95,20 @@ export const recordView = (productId: string) => {
   if (getConsent() !== 'granted' || !UUID.test(productId)) return;
   const views = [{ id: productId, at: new Date().toISOString() }, ...freshViews().filter((entry) => entry.id !== productId)];
   write(HISTORY_KEY, { v: 1, views: views.slice(0, MAX_HISTORY) } satisfies StoredHistory);
+  notify();
+};
+
+/** This device's history to send to the account after sign-in (only if the visitor allowed it). */
+export const getViewsToMerge = (): ViewEntry[] => (getConsent() === 'granted' ? freshViews() : []);
+
+/**
+ * Removes the entries the server confirmed it saved. Anything recorded on this device while the
+ * merge was in flight is kept for the next one.
+ */
+export const removeMergedViews = (sent: ViewEntry[]) => {
+  const done = new Set(sent.map((entry) => `${entry.id}|${entry.at}`));
+  const left = freshViews().filter((entry) => !done.has(`${entry.id}|${entry.at}`));
+  write(HISTORY_KEY, left.length ? ({ v: 1, views: left } satisfies StoredHistory) : null);
   notify();
 };
 

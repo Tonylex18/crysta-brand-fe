@@ -4,12 +4,13 @@ import {
   LayoutDashboard,
   MapPin,
   ShoppingBag,
+  Sparkles,
   Star,
   Trash2,
   UserCircle2,
 } from 'lucide-react';
 
-export type SidebarKey = 'dashboard' | 'account' | 'address' | 'orders' | 'ratings' | 'wallet' | 'delete';
+export type SidebarKey = 'dashboard' | 'account' | 'address' | 'privacy' | 'orders' | 'ratings' | 'wallet' | 'delete';
 type SidebarItem = { key: SidebarKey; label: string; badge?: number; icon: ComponentType<{ className?: string }> };
 
 export default function Sidebar({
@@ -28,6 +29,7 @@ export default function Sidebar({
         { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { key: 'account', label: 'Account Information', icon: UserCircle2 },
         { key: 'address', label: 'Delivery Address', icon: MapPin },
+        { key: 'privacy', label: 'Personalisation', icon: Sparkles },
       ],
     },
     {

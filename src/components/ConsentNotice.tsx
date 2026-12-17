@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { setConsent } from '../personalisation/storage';
 import { usePersonalisation } from '../personalisation/usePersonalisation';
 
 /** Asks once whether we may remember viewed products on this device. Nothing is kept until "Allow". */
 export default function ConsentNotice() {
-  const { consent } = usePersonalisation();
+  const { consent, allow, decline } = usePersonalisation();
   if (consent !== null) return null;
 
   return (
@@ -24,14 +23,14 @@ export default function ConsentNotice() {
         <div className="flex shrink-0 gap-2">
           <button
             type="button"
-            onClick={() => setConsent('denied')}
+            onClick={decline}
             className="rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50"
           >
             No thanks
           </button>
           <button
             type="button"
-            onClick={() => setConsent('granted')}
+            onClick={() => void allow()}
             className="rounded-full bg-[#12108b] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0d0b6b]"
           >
             Allow

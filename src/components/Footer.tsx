@@ -4,6 +4,7 @@ import { Facebook, Instagram, Mail, MessageCircle, Music2, Phone, Twitter, Youtu
 import { useNewsletterSignup } from '../utils/useNewsletterSignup';
 import BrandLogo from './BrandLogo';
 import { resetConsent } from '../personalisation/storage';
+import { useAuth } from '../contexts/AuthContext';
 import { isInternalLink, useSiteContent, withYear } from '../content/context';
 import type { SiteSettings } from '../content/types';
 
@@ -26,6 +27,7 @@ const linkClass = 'hover:text-[#00CFFF] transition-colors';
 export default function Footer() {
   const newsletter = useNewsletterSignup();
   const { footer, social, contact } = useSiteContent().settings;
+  const { user } = useAuth();
 
   return (
     <footer className="bg-white text-gray-500">
@@ -135,9 +137,16 @@ export default function Footer() {
 
         <div className="border-t border-gray-800 pt-8 text-center text-gray-400 text-sm">
           {footer.copyright && <p>{withYear(footer.copyright)}</p>}
-          <button type="button" onClick={resetConsent} className={`mt-2 underline-offset-4 hover:underline ${linkClass}`}>
-            Privacy choices
-          </button>
+          {/* Signed in, the choice lives on the account (dashboard); guests get the notice again. */}
+          {user ? (
+            <Link to="/dashboard?section=privacy" className={`mt-2 inline-block underline-offset-4 hover:underline ${linkClass}`}>
+              Privacy choices
+            </Link>
+          ) : (
+            <button type="button" onClick={resetConsent} className={`mt-2 underline-offset-4 hover:underline ${linkClass}`}>
+              Privacy choices
+            </button>
+          )}
         </div>
       </div>
     </footer>
