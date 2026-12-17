@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePersonalisation } from '../personalisation/usePersonalisation';
 import {
@@ -38,6 +39,10 @@ export default function ProductDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string>('');
+  // The photo sliding out (if any), the direction (1: new photo comes from the right, -1: from
+  // the left) and a counter that names each slide. Only two photos are ever on screen.
+  const [slide, setSlide] = useState<{ leaving: string | null; direction: number; step: number }>({ leaving: null, direction: 1, step: 0 });
+  const reduceMotion = useReducedMotion();
   const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -131,6 +136,46 @@ export default function ProductDetails() {
     return imgs.length ? imgs : [''];
   }, [product]);
 
+  // Load every gallery photo as soon as the page opens, so switching never waits on the network.
+  useEffect(() => {
+    gallery.filter(Boolean).forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, [gallery]);
+
+  // The clicked thumbnail is highlighted at once. The slide waits (at most 300ms) for the chosen
+  // photo to be ready, so it doesn't slide in blank; on a slow connection it starts anyway and
+  // the photo appears as it arrives. If several thumbnails are clicked quickly, the last one wins.
+  const [chosenImage, setChosenImage] = useState<string | null>(null);
+  const pendingImage = useRef<string | null>(null);
+  // Opening another product drops a photo still waiting to slide in and any slide in progress,
+  // so a photo from the previous product never appears on this one.
+  useEffect(() => {
+    pendingImage.current = null;
+    setChosenImage(null);
+    setSlide({ leaving: null, direction: 1, step: 0 });
+  }, [gallery]);
+  const selectImage = (img: string) => {
+    if (img === (pendingImage.current ?? selectedImage)) return;
+    pendingImage.current = img;
+    setChosenImage(img);
+    // A newer click replaces this one before it runs, so `selectedImage` here is still the photo
+    // on screen.
+    const show = () => {
+      if (pendingImage.current !== img) return;
+      pendingImage.current = null;
+      const direction = gallery.indexOf(img) > gallery.indexOf(selectedImage) ? 1 : -1;
+      setSlide((current) => ({ leaving: selectedImage, direction, step: current.step + 1 }));
+      setSelectedImage(img);
+    };
+    const preload = new Image();
+    preload.src = img;
+    Promise.race([preload.decode(), new Promise((resolve) => setTimeout(resolve, 300))]).then(show, show);
+  };
+  // After moving to another product, a choice from the previous one no longer applies.
+  const highlighted = chosenImage && gallery.includes(chosenImage) ? chosenImage : selectedImage;
+
   useEffect(() => {
     let mounted = true;
     const loadRelated = async () => {
@@ -212,23 +257,55 @@ export default function ProductDetails() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
           <div>
-            <div className="bg-gray-100 rounded-3xl p-6 flex items-center justify-center min-h-[420px]">
+            {/* A fixed-height frame (not taller than the screen) that the photo fills. */}
+            <div className="relative h-[360px] w-full overflow-hidden rounded-3xl sm:h-[440px] lg:h-[520px]">
               {selectedImage ? (
-                <img src={selectedImage} alt={product.name} className="max-h-[360px] object-contain" />
+                // The old photo slides out as the new one slides in, in the direction of travel;
+                // the old one is removed when the slide ends. With "reduce motion" switched on,
+                // the photos cross-fade instead.
+                <>
+                  {slide.leaving && slide.leaving !== selectedImage && (
+                    <motion.img
+                      key={`leaving-${slide.step}`}
+                      src={slide.leaving}
+                      alt=""
+                      aria-hidden="true"
+                      initial={{ x: 0, opacity: 1 }}
+                      animate={reduceMotion ? { opacity: 0 } : { x: `${slide.direction * -100}%` }}
+                      transition={{ duration: reduceMotion ? 0.2 : 0.5, ease: [0.32, 0.72, 0, 1] }}
+                      className="absolute inset-0 h-full w-full object-cover object-center"
+                    />
+                  )}
+                  <motion.img
+                    key={`shown-${slide.step}`}
+                    src={selectedImage}
+                    alt={product.name}
+                    initial={slide.step === 0 ? false : reduceMotion ? { opacity: 0 } : { x: `${slide.direction * 100}%` }}
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={{ duration: reduceMotion ? 0.2 : 0.5, ease: [0.32, 0.72, 0, 1] }}
+                    onAnimationComplete={() => {
+                      const finished = slide.step;
+                      setSlide((current) => (current.step === finished ? { ...current, leaving: null } : current));
+                    }}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
+                  />
+                </>
               ) : (
-                <div className="text-gray-400">No image</div>
+                <div className="flex h-full w-full items-center justify-center bg-gray-100 text-gray-400">No image</div>
               )}
             </div>
 
             {gallery.length > 1 && (
-              <div className="mt-4 flex gap-3">
+              <div className="mt-4 flex flex-wrap gap-3">
                 {gallery.map((img, idx) => (
                   <button
                     key={img}
-                    onClick={() => setSelectedImage(img)}
-                    className={`w-20 h-20 rounded-2xl border ${selectedImage === img ? 'border-black' : 'border-gray-200'} bg-white flex items-center justify-center`}
+                    type="button"
+                    onClick={() => selectImage(img)}
+                    aria-pressed={highlighted === img}
+                    className={`h-20 w-20 overflow-hidden rounded-2xl border-2 ${highlighted === img ? 'border-black' : 'border-transparent'}`}
                   >
-                    <img src={img} alt={`${product.name} ${idx + 1}`} className="max-h-14 object-contain" />
+                    <img src={img} alt={`${product.name} ${idx + 1}`} loading="lazy" className="h-full w-full object-cover object-center" />
                   </button>
                 ))}
               </div>
