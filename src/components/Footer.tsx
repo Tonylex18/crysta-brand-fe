@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Mail, MessageCircle, Music2, Phone, Twitter, Youtube } from 'lucide-react';
 import { useNewsletterSignup } from '../utils/useNewsletterSignup';
+import BrandLogo from './BrandLogo';
 import { isInternalLink, useSiteContent, withYear } from '../content/context';
 import type { SiteSettings } from '../content/types';
 
@@ -23,14 +24,16 @@ const linkClass = 'hover:text-[#00CFFF] transition-colors';
 
 export default function Footer() {
   const newsletter = useNewsletterSignup();
-  const { store, footer, social, contact } = useSiteContent().settings;
+  const { footer, social, contact } = useSiteContent().settings;
 
   return (
     <footer className="bg-white text-gray-500">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
           <div>
-            <h3 className="text-2xl font-bold mb-4">{store.name}</h3>
+            <Link to="/" className="mb-5 inline-block" aria-label="Go to homepage">
+              <BrandLogo className="h-14" />
+            </Link>
             {footer.blurb && <p className="text-gray-400 mb-6">{footer.blurb}</p>}
             {(contact.email || contact.phone || contact.whatsapp) && (
               <ul className="mb-6 space-y-2 text-sm text-gray-400">

@@ -29,9 +29,6 @@ export default function PagePreloader({
         </div>
 
         <div className="mt-8 space-y-3">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.55em] text-[#b45309]">
-            Christabel
-          </p>
           <h2 className="text-2xl font-semibold tracking-[0.08em] text-[#1f2937] sm:text-[2rem]">
             Curating The Store
           </h2>
