@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { recordView } from '../personalisation/storage';
 import {
   getProductCompareAtPrice,
   getProductDisplayPrice,
@@ -13,6 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import StarRating from '../components/ratings/StarRating';
 import { buildProductGallery } from './lib/product-images';
+import { useSiteContent } from '../content/context';
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
@@ -25,6 +27,7 @@ type Product = ApiProduct & {
 };
 
 export default function ProductDetails() {
+  const { notices } = useSiteContent().settings;
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
@@ -72,6 +75,8 @@ export default function ProductDetails() {
         const gallery = buildProductGallery(normalized);
         if (mounted) {
           setProduct(normalized);
+          // Remembered for "Recently viewed" only if the visitor allowed it (see personalisation/storage).
+          recordView(String(data.id || data._id));
           setSelectedImage(gallery[0] || '');
           setSelectedColor(normalized.colors?.[0] || null);
           setSelectedSize(normalized.sizes?.[0] || null);
@@ -312,17 +317,22 @@ export default function ProductDetails() {
                 Add to Cart
               </button>
             </div>
-{/* 
-            <div className="space-y-3">
-              <div className="border rounded-xl p-4">
-                <p className="text-sm font-semibold text-gray-900">Free Delivery</p>
-                <p className="text-xs text-gray-500">Enter your postal code for delivery availability</p>
+            {(notices.delivery || notices.returns) && (
+              <div className="space-y-3">
+                {notices.delivery && (
+                  <div className="border rounded-xl p-4">
+                    <p className="text-sm font-semibold text-gray-900">Delivery</p>
+                    <p className="text-xs text-gray-500">{notices.delivery}</p>
+                  </div>
+                )}
+                {notices.returns && (
+                  <div className="border rounded-xl p-4">
+                    <p className="text-sm font-semibold text-gray-900">Returns</p>
+                    <p className="text-xs text-gray-500">{notices.returns}</p>
+                  </div>
+                )}
               </div>
-              <div className="border rounded-xl p-4">
-                <p className="text-sm font-semibold text-gray-900">Return Delivery</p>
-                <p className="text-xs text-gray-500">Free 30 days delivery returns. Details</p>
-              </div>
-            </div> */}
+            )}
           </div>
         </div>
       </div>
@@ -411,11 +421,11 @@ export default function ProductDetails() {
                   onClick={() => navigate(`/product/${itemId}`)}
                   className="text-left bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md transition"
                 >
-                  <div className="bg-gray-100 rounded-xl h-44 flex items-center justify-center mb-3 overflow-hidden">
+                  <div className="relative mb-3 aspect-[4/5] overflow-hidden rounded-xl">
                     {item.image_url ? (
-                      <img src={item.image_url} alt={item.name} className="max-h-36 object-contain" />
+                      <img src={item.image_url} alt={item.name} loading="lazy" className="h-full w-full object-cover object-center" />
                     ) : (
-                      <div className="text-gray-400 text-sm">No image</div>
+                      <div className="flex h-full w-full items-center justify-center text-sm text-gray-400">No image</div>
                     )}
                   </div>
                   <div className="font-semibold text-gray-900 mb-1">{item.name}</div>

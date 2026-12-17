@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { ContentPageData, FaqEntry, HomeSection, SiteSettings } from '../../content/types';
 
 const RAW_BASE_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
@@ -739,6 +740,14 @@ export const productsAPI = {
   getByCategory: async (categoryId: string): Promise<ApiCollectionResponse<Product>> => {
     return cachedGet(publicApi, `products/category/${categoryId}`, { scope: 'public', ttlMs: 60_000 });
   },
+  /** Visible, in-stock products for these ids (at most 20), in the same order. */
+  getByIds: async (ids: string[]): Promise<ApiCollectionResponse<Product>> => {
+    return cachedGet(publicApi, 'products/by-ids', { params: { ids: ids.join(',') }, scope: 'public', ttlMs: 30_000 });
+  },
+  /** The running flash sale and in-stock products at its price; `active` is false when none runs. */
+  getFlashSalePicks: async (limit = 12): Promise<{ success: boolean; active: boolean; flash_sale: FlashSale | null; data: Product[] }> => {
+    return cachedGet(publicApi, 'products/flash-sale-picks', { params: { limit }, scope: 'public', ttlMs: 30_000 });
+  },
 };
 
 export const flashSalesAPI = {
@@ -988,4 +997,28 @@ export const resolveImageUrl = (url?: string | null) => {
   if (!url) return '';
   if (url.startsWith('http')) return url;
   return `${API_BASE_URL.replace('/api', '')}/${url.replace(/^\//, '')}`;
+};
+
+// Content manager (public, read-only). Only published content is returned unless an admin's
+// preview token is sent as X-Content-Preview (see src/content/preview.ts). Rich text in the
+// responses is sanitised by the server and again before rendering (src/content/RichText.tsx).
+type ContentResponse<T> = { preview: boolean; data: T };
+const previewHeaders = (previewToken: string | null) => (previewToken ? { 'X-Content-Preview': previewToken } : undefined);
+
+export const contentAPI = {
+  getSettings: async (previewToken: string | null): Promise<ContentResponse<Partial<SiteSettings>>> =>
+    (await publicApi.get('content/settings', { headers: previewHeaders(previewToken) })).data,
+  getHomeSections: async (previewToken: string | null): Promise<ContentResponse<HomeSection[]>> =>
+    (await publicApi.get('content/home-sections', { headers: previewHeaders(previewToken) })).data,
+  getFaqs: async (previewToken: string | null): Promise<ContentResponse<FaqEntry[]>> =>
+    (await publicApi.get('content/faqs', { headers: previewHeaders(previewToken) })).data,
+  /** Resolves null when the page doesn't exist or isn't published. */
+  getPage: async (slug: string, previewToken: string | null): Promise<ContentResponse<ContentPageData> | null> => {
+    try {
+      return (await publicApi.get(`content/pages/${encodeURIComponent(slug)}`, { headers: previewHeaders(previewToken) })).data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+      throw error;
+    }
+  },
 };

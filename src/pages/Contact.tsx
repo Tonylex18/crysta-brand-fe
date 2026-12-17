@@ -2,8 +2,10 @@ import { FormEvent, useState } from "react";
 import { toast } from "react-toastify";
 import { contactAPI } from "./lib/api";
 import { useTurnstile } from "../utils/useTurnstile";
+import { useSiteContent } from "../content/context";
 
 export default function ContactPage() {
+  const supportEmail = useSiteContent().settings.contact.email;
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -45,10 +47,12 @@ export default function ContactPage() {
                 <p className="mt-2 text-lg font-medium">+44 7485705519</p>
                 <p className="text-lg font-medium">07449688883</p>
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">Email</p>
-                <p className="mt-2 text-lg font-medium">support@crysta.store</p>
-              </div>
+              {supportEmail && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">Email</p>
+                  <a href={`mailto:${supportEmail}`} className="mt-2 block text-lg font-medium hover:underline">{supportEmail}</a>
+                </div>
+              )}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">Support Hours</p>
                 <p className="mt-2 text-base text-white/85">Monday - Saturday, 9:00 AM to 6:00 PM</p>

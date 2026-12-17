@@ -64,7 +64,7 @@ export default function Testimonials() {
             What Our Customers Say
           </h2>
           <p className="text-xl text-gray-600">
-            Join thousands of satisfied customers who love Crysta
+            Join thousands of satisfied customers who love enewa_collection
           </p>
         </motion.div>
 

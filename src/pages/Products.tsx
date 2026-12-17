@@ -730,31 +730,33 @@ export default function ProductsPage() {
                       className="group rounded-3xl bg-white p-4 shadow-sm hover:shadow-md transition cursor-pointer"
                       onClick={() => handleCardClick(product)}
                     >
-                      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#f3f3f3] flex items-center justify-center [perspective:1000px]">
-                        <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)_scale(1)] group-hover:[transform:rotateY(180deg)_scale(0.95)]">
+                      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl [perspective:1000px]">
+                        <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)] group-hover:[transform:rotateY(180deg)]">
                           <img
                             src={product.image_url || ''}
                             alt={product.name}
-                            className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden]"
                           />
                           <img
                             src={backImage || ''}
                             alt={product.name}
-                            className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden] [transform:rotateY(180deg)]"
                           />
                         </div>
                         {showSoldOutBadge && stock === 0 && (
-                          <span className="absolute left-3 top-3 rounded-full bg-gray-900 px-3 py-1 text-xs text-white">
+                          <span className="absolute left-3 top-3 z-10 rounded-full bg-gray-900 px-3 py-1 text-xs text-white">
                             Out of stock
                           </span>
                         )}
                         {discount > 0 && (
-                          <span className="absolute left-3 top-12 rounded-full bg-emerald-600 px-3 py-1 text-xs text-white">
+                          <span className="absolute left-3 top-12 z-10 rounded-full bg-emerald-600 px-3 py-1 text-xs text-white">
                             -{discount}%
                           </span>
                         )}
                         <button
-                          className="absolute right-3 top-3 rounded-full bg-white p-2 shadow hover:bg-gray-100"
+                          className="absolute right-3 top-3 z-10 rounded-full bg-white p-2 shadow hover:bg-gray-100"
                           onClick={(event) => handleWishlistToggle(product, event)}
                         >
                           <Heart

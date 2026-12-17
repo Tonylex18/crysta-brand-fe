@@ -1,4 +1,5 @@
 import { ChevronRight, Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react"
+import BrandLogo from "./BrandLogo"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -273,14 +274,8 @@ const Navigation = () => {
       <nav className="bg-white border-b border-gray-200 top-0 z-40 sticky">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16">
-            <button onClick={() => navigate(appendUserId('/', userId))} className="hidden lg:flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center">
-                <ShoppingCart className="w-7 h-7 text-gray-900" />
-              </div>
-              <div className="leading-tight">
-                <div className="text-xl font-bold text-gray-900">Crysta</div>
-                <div className="text-xs text-gray-500 -mt-1">Shop</div>
-              </div>
+            <button onClick={() => navigate(appendUserId('/', userId))} className="hidden lg:flex items-center" aria-label="Go to homepage">
+              <BrandLogo className="h-11" />
             </button>
 
             <div className="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-700">
@@ -380,11 +375,7 @@ const Navigation = () => {
                 className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2"
                 aria-label="Go to homepage"
               >
-                <ShoppingCart className="w-8 h-8 text-gray-900" />
-                <div className="leading-tight text-center">
-                  <div className="text-xl font-bold text-gray-900">Crysta</div>
-                  <div className="text-[11px] text-gray-500 -mt-1">Shop</div>
-                </div>
+                <BrandLogo className="h-9" />
               </button>
 
               <button

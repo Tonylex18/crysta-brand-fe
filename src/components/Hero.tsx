@@ -1,56 +1,41 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import type { HeroConfig } from '../content/types';
+import { isInternalLink } from '../content/context';
 import heroImageOne from '../assets/hero-image-one.jpeg';
 import heroImageTwo from '../assets/hero-image-two.jpg';
 import heroImageThree from '../assets/hero-image-three.jpg';
 
-const slides = [
-  {
-    id: 'slide-1',
-    image: heroImageOne,
-    eyebrow: 'Fresh arrivals',
-    title: 'Elevated essentials for every day',
-    accent: 'New-season fashion, styled with confidence.',
-    description: 'Discover standout pieces curated for work, weekends, and everything between.',
-    ctaLabel: 'Shop Collection',
-    ctaLink: '/products',
-  },
-  {
-    id: 'slide-2',
-    image: heroImageTwo,
-    eyebrow: 'Member savings',
-    title: 'Smart deals on premium looks',
-    accent: 'Save more on the styles you actually want.',
-    description: 'From timeless staples to statement picks, unlock better value across the catalogue.',
-    ctaLabel: 'Browse Deals',
-    ctaLink: '/products?q=deal',
-  },
-  {
-    id: 'slide-3',
-    image: heroImageThree,
-    eyebrow: 'Brand story',
-    title: 'Built for modern shoppers',
-    accent: 'Style, trust, and smooth delivery in one store.',
-    description: 'Shop pieces designed to move fast, wear well, and keep your wardrobe current.',
-    ctaLabel: 'About Crysta',
-    ctaLink: '/about',
-  },
-];
+// Built-in images, used for slides without an uploaded image (by position).
+const DEFAULT_IMAGES = [heroImageOne, heroImageTwo, heroImageThree];
 
 const AUTO_SLIDE_MS = 5500;
 
-export default function HeroSection() {
+export default function HeroSection({ config }: { config: HeroConfig }) {
   const navigate = useNavigate();
   const [activeIndex, setActiveIndex] = useState(0);
+  const slides = config.slides.map((slide, index) => ({
+    ...slide,
+    id: `slide-${index}`,
+    image: slide.imageUrl || DEFAULT_IMAGES[index % DEFAULT_IMAGES.length],
+  }));
+  const slideCount = slides.length;
+  const openLink = (link: string) => {
+    if (!link) return;
+    if (isInternalLink(link)) navigate(link);
+    else window.location.assign(link);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % slides.length);
+      setActiveIndex((current) => (current + 1) % slideCount);
     }, AUTO_SLIDE_MS);
 
     return () => window.clearInterval(timer);
-  }, []);
+  }, [slideCount]);
+
+  if (slideCount === 0) return null;
 
   return (
     <section className="relative isolate overflow-hidden">
@@ -59,7 +44,7 @@ export default function HeroSection() {
       <div className="relative mx-auto max-w-full">
         <div className="relative min-h-[520px] overflow-hidden border border-white/60 bg-white/20 shadow-[0_35px_120px_-45px_rgba(17,24,39,0.55)] backdrop-blur-sm">
           {slides.map((slide, index) => {
-            const isActive = index === activeIndex;
+            const isActive = index === activeIndex % slideCount;
 
             return (
               <div
@@ -71,7 +56,7 @@ export default function HeroSection() {
               >
                 <div
                   className="absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: `url(${slide.image})` }}
+                  style={{ backgroundImage: `url(${JSON.stringify(slide.image)})` }}
                 />
                 <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.96)_0%,rgba(255,255,255,0.88)_34%,rgba(255,255,255,0.18)_68%,rgba(17,24,39,0.12)_100%)]" />
 
@@ -83,18 +68,20 @@ export default function HeroSection() {
                     <h1 className="mt-4 max-w-xl text-4xl font-semibold leading-tight text-gray-900 sm:text-5xl lg:text-6xl">
                       {slide.title}
                     </h1>
-                    <p className="mt-4 text-xl font-medium text-[#12108b] sm:text-2xl">{slide.accent}</p>
-                    <p className="mt-5 max-w-lg text-base leading-7 text-gray-600 sm:text-lg">{slide.description}</p>
+                    {slide.accent && <p className="mt-4 text-xl font-medium text-[#12108b] sm:text-2xl">{slide.accent}</p>}
+                    {slide.description && <p className="mt-5 max-w-lg text-base leading-7 text-gray-600 sm:text-lg">{slide.description}</p>}
 
                     <div className="mt-8 flex flex-wrap items-center gap-4">
+                      {slide.ctaLabel && slide.ctaLink && (
                       <button
                         type="button"
-                        onClick={() => navigate(slide.ctaLink)}
+                        onClick={() => openLink(slide.ctaLink)}
                         className="inline-flex items-center gap-2 rounded-full bg-[#12108b] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#211eb0]"
                       >
                         {slide.ctaLabel}
                         <ArrowRight className="h-4 w-4" />
                       </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => navigate('/products')}
@@ -111,7 +98,7 @@ export default function HeroSection() {
 
           <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full bg-white/70 px-4 py-2 shadow-lg backdrop-blur">
             {slides.map((slide, index) => {
-              const isActive = index === activeIndex;
+              const isActive = index === activeIndex % slideCount;
               return (
                 <button
                   key={slide.id}

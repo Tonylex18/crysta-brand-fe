@@ -32,7 +32,7 @@ export default function Auth({ onClose }: AuthModalProps) {
       <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8">
         <div className="text-center">
           <h2 className="text-3xl font-bold mb-4 text-[#12108b]">
-            {mode === 'signin' ? 'Sign In to Crysta' : 'Create Your Crysta Account'}
+            {mode === 'signin' ? 'Sign In to enewa_collection' : 'Create Your enewa_collection Account'}
           </h2>
           <p className="text-gray-600 mb-8">
             {mode === 'signin'

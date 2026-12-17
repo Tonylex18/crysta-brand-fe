@@ -15,13 +15,14 @@ import {
 import { useWishlist } from '../contexts/WishlistContext';
 import StarRating from './ratings/StarRating';
 import { getSecondaryProductImage } from '../pages/lib/product-images';
+import type { SectionHeading } from '../content/types';
 
 type Product = ApiProduct & { id: string; rating?: number };
 type ApiProductWithId = ApiProduct & { _id?: string };
 
 const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 
-export default function NewArrivals() {
+export default function NewArrivals({ heading }: { heading: SectionHeading }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
@@ -115,8 +116,9 @@ export default function NewArrivals() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-10">
           <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-gray-500">Fresh picks</p>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-gray-900">New Arrivals</h2>
+            {heading.eyebrow && <p className="text-sm uppercase tracking-[0.3em] text-gray-500">{heading.eyebrow}</p>}
+            {heading.heading && <h2 className="text-3xl sm:text-4xl font-semibold text-gray-900">{heading.heading}</h2>}
+            {heading.intro && <p className="mt-2 max-w-2xl text-sm text-gray-600">{heading.intro}</p>}
           </div>
           <button
             className="text-sm font-semibold text-gray-900 border-b-2 border-gray-900 pb-1 hover:text-gray-600 hover:border-gray-600 transition"
@@ -130,7 +132,7 @@ export default function NewArrivals() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="animate-pulse bg-white rounded-3xl p-4 shadow-sm">
-                <div className="aspect-square bg-gray-200 rounded-2xl mb-4" />
+                <div className="aspect-[4/5] bg-gray-200 rounded-2xl mb-4" />
                 <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
                 <div className="h-4 bg-gray-200 rounded w-1/2" />
               </div>
@@ -152,26 +154,28 @@ export default function NewArrivals() {
                 className="group bg-white rounded-3xl p-4 shadow-sm hover:shadow-md transition cursor-pointer"
                 onClick={() => navigate(`/product/${product.id}`)}
               >
-                <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#f3f3f3] flex items-center justify-center [perspective:1000px]">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl [perspective:1000px]">
                   {(product.stock ?? 0) <= 0 && (
                     <span className="absolute left-3 top-3 rounded-full bg-gray-900 px-3 py-1 text-xs text-white z-10">
                       Out of stock
                     </span>
                   )}
-                  <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)_scale(1)] group-hover:[transform:rotateY(180deg)_scale(0.95)]">
+                  <div className="relative h-full w-full transition-transform duration-700 [transform-style:preserve-3d] [transform:rotateY(0deg)] group-hover:[transform:rotateY(180deg)]">
                     <img
                       src={product.image_url || ''}
                       alt={product.name}
-                      className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden]"
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden]"
                     />
                     <img
                       src={getSecondaryProductImage(product)}
                       alt={product.name}
-                      className="absolute inset-0 h-full w-full object-contain [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover object-center [backface-visibility:hidden] [transform:rotateY(180deg)]"
                     />
                   </div>
                   <button
-                    className="absolute top-3 right-3 bg-white rounded-full p-2 shadow hover:bg-gray-100 transition"
+                    className="absolute top-3 right-3 z-10 bg-white rounded-full p-2 shadow hover:bg-gray-100 transition"
                     aria-label="Add to wishlist"
                     onClick={(e) => handleWishlistToggle(product, e)}
                   >
