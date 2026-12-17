@@ -3,7 +3,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { personalisationAPI } from '../pages/lib/api';
 import {
   clearHistory,
+  forgetWithdrawnConsent,
   getConsent,
+  getConsentTime,
   getRecentlyViewed,
   getViewsToMerge,
   PERSONALISATION_EVENT,
@@ -77,9 +79,17 @@ export default function PersonalisationProvider({ children }: { children: ReactN
 
     const run = async () => {
       let settings = await personalisationAPI.getSettings();
-      // "Allow" on this device also applies to the account (the choice is saved on both).
       if (!settings.consent && getConsent() === 'granted') {
-        settings = await personalisationAPI.setConsent(true);
+        const withdrawnAt = settings.withdrawnAt ? Date.parse(settings.withdrawnAt) : NaN;
+        const allowedAt = getConsentTime() ?? 0;
+        if (Number.isFinite(withdrawnAt) && withdrawnAt >= allowedAt) {
+          // Turned off on the account after this device said "Allow": the withdrawal wins.
+          // Forget this device's choice and history; the notice asks again.
+          forgetWithdrawnConsent();
+        } else {
+          // Never asked on the account, or this device's "Allow" is the newer choice: save it there too.
+          settings = await personalisationAPI.setConsent(true);
+        }
       }
       if (!cancelled) setAccount({ userId, consent: settings.consent });
 

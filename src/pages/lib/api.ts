@@ -638,7 +638,8 @@ export const accountAPI = {
 
 // Personalisation kept with the account (recently viewed). The server only stores history while
 // the account allows it, and refuses record and merge calls otherwise.
-export type PersonalisationSettings = { consent: boolean; consentedAt: string | null };
+/** withdrawnAt is set when the shopper turned it off (as opposed to never being asked). */
+export type PersonalisationSettings = { consent: boolean; consentedAt: string | null; withdrawnAt: string | null };
 export const personalisationAPI = {
   getSettings: async (): Promise<PersonalisationSettings> => {
     const response = await api.get('user/personalisation');

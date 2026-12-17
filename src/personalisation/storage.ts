@@ -49,6 +49,13 @@ export const getConsent = (): ConsentChoice | null => {
   return stored.choice;
 };
 
+/** When this device's current choice was made (ms), or null if there is none. */
+export const getConsentTime = (): number | null => {
+  if (getConsent() === null) return null;
+  const at = Date.parse(read<StoredConsent>(CONSENT_KEY)?.at ?? '');
+  return Number.isFinite(at) ? at : null;
+};
+
 /** Saves the choice. Declining also deletes any history already kept on this device. */
 export const setConsent = (choice: ConsentChoice) => {
   write(CONSENT_KEY, { v: 1, choice, at: new Date().toISOString() } satisfies StoredConsent);
@@ -59,6 +66,16 @@ export const setConsent = (choice: ConsentChoice) => {
 /** Forgets the choice so the notice shows again ("Privacy choices" in the footer). */
 export const resetConsent = () => {
   write(CONSENT_KEY, null);
+  notify();
+};
+
+/**
+ * The account turned personalisation off after this device allowed it: forget this device's
+ * choice and its history, so nothing is sent and the notice asks again.
+ */
+export const forgetWithdrawnConsent = () => {
+  write(CONSENT_KEY, null);
+  write(HISTORY_KEY, null);
   notify();
 };
 
