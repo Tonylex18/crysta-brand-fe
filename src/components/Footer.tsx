@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Mail, MessageCircle, Music2, Phone, Twitter, Youtube } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { useNewsletterSignup } from '../utils/useNewsletterSignup';
 import { isInternalLink, useSiteContent, withYear } from '../content/context';
 import type { SiteSettings } from '../content/types';
 
@@ -23,14 +22,8 @@ const whatsappLink = (phone: string) => `https://wa.me/${phone.replace(/[^0-9]/g
 const linkClass = 'hover:text-[#00CFFF] transition-colors';
 
 export default function Footer() {
-  const [email, setEmail] = useState('');
+  const newsletter = useNewsletterSignup();
   const { store, footer, social, contact } = useSiteContent().settings;
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.success('Thank you for subscribing to the enewa_collection Club!');
-    setEmail('');
-  };
 
   return (
     <footer className="bg-white text-gray-500">
@@ -111,12 +104,12 @@ export default function Footer() {
           <div>
             {footer.newsletterHeading && <h4 className="font-semibold mb-4">{footer.newsletterHeading}</h4>}
             {footer.newsletterText && <p className="text-gray-400 mb-4">{footer.newsletterText}</p>}
-            <form onSubmit={handleSubscribe} className="space-y-3">
+            <form onSubmit={newsletter.submit} className="space-y-3">
               <div className="relative">
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={newsletter.email}
+                  onChange={(e) => newsletter.setEmail(e.target.value)}
                   placeholder="Enter your email"
                   aria-label="Email address"
                   required
@@ -124,12 +117,14 @@ export default function Footer() {
                 />
                 <button
                   type="submit"
-                  aria-label="Subscribe"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 bg-[#00CFFF] rounded-lg flex items-center justify-center hover:bg-[#00CFFF]/90 transition-colors"
+                  aria-label={newsletter.submitting ? 'Subscribing' : 'Subscribe'}
+                  disabled={!newsletter.canSubmit}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 bg-[#00CFFF] rounded-lg flex items-center justify-center hover:bg-[#00CFFF]/90 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Mail className="w-4 h-4" />
                 </button>
               </div>
+              {newsletter.captchaWidget}
             </form>
           </div>
         </div>

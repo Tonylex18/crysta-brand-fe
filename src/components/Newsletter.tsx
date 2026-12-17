@@ -1,32 +1,7 @@
-import { FormEvent, useState } from "react";
-import { toast } from "react-toastify";
-import { newsletterAPI } from "../pages/lib/api";
-import { useTurnstile } from "../utils/useTurnstile";
+import { useNewsletterSignup } from "../utils/useNewsletterSignup";
 
 const Newsletter = () => {
-  const [email, setEmail] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const captcha = useTurnstile("newsletter");
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!email.trim()) {
-      toast.error("Enter your email address to subscribe");
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      const response = await newsletterAPI.subscribe(email.trim(), captcha.token);
-      toast.success(response.message || "Subscribed successfully");
-      setEmail("");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || error?.message || "Failed to subscribe");
-    } finally {
-      captcha.reset();
-      setSubmitting(false);
-    }
-  };
+  const { email, setEmail, submit, submitting, canSubmit, captchaWidget } = useNewsletterSignup();
 
   return (
     <section className="w-full bg-[#0a0a18] py-12 flex flex-col md:flex-row items-center justify-between px-6 md:px-16">
@@ -42,7 +17,7 @@ const Newsletter = () => {
       <div className="w-full md:w-auto max-w-md">
         <form
           className="flex items-center w-full"
-          onSubmit={handleSubmit}
+          onSubmit={submit}
         >
           <input
             type="email"
@@ -53,14 +28,14 @@ const Newsletter = () => {
           />
           <button
             type="submit"
-            disabled={submitting || !captcha.ready}
+            disabled={!canSubmit}
             className="px-8 py-3 bg-green-900 text-white font-semibold rounded-r-full hover:bg-green-800 transition"
           >
             {submitting ? "Submitting..." : "Sign Up"}
           </button>
         </form>
         {/* Loaded once the visitor starts typing, not on every page view. */}
-        {email.trim() && captcha.widget}
+        {captchaWidget}
       </div>
     </section>
   );
