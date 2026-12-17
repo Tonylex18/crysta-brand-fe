@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { recordView } from '../personalisation/storage';
+import { usePersonalisation } from '../personalisation/usePersonalisation';
 import {
   getProductCompareAtPrice,
   getProductDisplayPrice,
@@ -34,6 +34,7 @@ export default function ProductDetails() {
   const { user } = useAuth();
 
   const [product, setProduct] = useState<Product | null>(null);
+  const { recordView } = usePersonalisation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string>('');
@@ -75,8 +76,6 @@ export default function ProductDetails() {
         const gallery = buildProductGallery(normalized);
         if (mounted) {
           setProduct(normalized);
-          // Remembered for "Recently viewed" only if the visitor allowed it (see personalisation/storage).
-          recordView(String(data.id || data._id));
           setSelectedImage(gallery[0] || '');
           setSelectedColor(normalized.colors?.[0] || null);
           setSelectedSize(normalized.sizes?.[0] || null);
@@ -92,6 +91,12 @@ export default function ProductDetails() {
       mounted = false;
     };
   }, [id, apiOrigin]);
+
+  // Remembered for "Recently viewed" only if allowed: on this device for guests, on the account when signed in.
+  const viewedId = product ? String(product.id || product._id || '') : '';
+  useEffect(() => {
+    if (viewedId) recordView(viewedId);
+  }, [viewedId, recordView]);
 
   useEffect(() => {
     let mounted = true;

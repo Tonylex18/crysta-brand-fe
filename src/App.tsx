@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
+import PersonalisationProvider from './personalisation/PersonalisationProvider';
 import { CartProvider } from './contexts/CartContext';
 import { WishlistProvider } from './contexts/WishlistContext';
 import Navigation from './components/Navigation';
@@ -58,6 +59,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <PersonalisationProvider>
       <WishlistProvider>
         <CartProvider>
           <Router>
@@ -99,6 +101,7 @@ function App() {
           </Router>
         </CartProvider>
       </WishlistProvider>
+      </PersonalisationProvider>
     </AuthProvider>
   );
 }

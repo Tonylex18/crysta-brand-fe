@@ -636,6 +636,34 @@ export const accountAPI = {
   },
 };
 
+// Personalisation kept with the account (recently viewed). The server only stores history while
+// the account allows it, and refuses record and merge calls otherwise.
+export type PersonalisationSettings = { consent: boolean; consentedAt: string | null };
+export const personalisationAPI = {
+  getSettings: async (): Promise<PersonalisationSettings> => {
+    const response = await api.get('user/personalisation');
+    return response.data.data;
+  },
+  setConsent: async (consent: boolean): Promise<PersonalisationSettings> => {
+    const response = await api.put('user/personalisation', { consent });
+    return response.data.data;
+  },
+  recordView: async (productId: string): Promise<void> => {
+    await api.post('user/activity/views', { productId });
+  },
+  /** Sends this device's history after sign-in. Resolves only when the server has saved it. */
+  merge: async (views: { id: string; at: string }[]): Promise<void> => {
+    await api.post('user/activity/merge', { views });
+  },
+  getRecentlyViewed: async (): Promise<ApiCollectionResponse<Product>> => {
+    const response = await api.get('user/activity/recently-viewed');
+    return response.data;
+  },
+  clear: async (): Promise<void> => {
+    await api.delete('user/activity');
+  },
+};
+
 // User addresses
 export const userAPI = {
   getAddresses: async (): Promise<{ addresses: SavedAddress[] }> => {
