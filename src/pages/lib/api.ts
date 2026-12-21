@@ -639,6 +639,7 @@ export const accountAPI = {
 // History kept with the account (recently viewed, searches, browsed categories) and the
 // suggestions built from it. Search terms always travel in a request body, never in a URL.
 export type SuggestedProducts = ApiCollectionResponse<Product> & { personalised?: boolean };
+export type GuestEvent = { kind: 'view'; id: string } | { kind: 'category'; id: string } | { kind: 'search'; term: string };
 export const personalisationAPI = {
   recordView: async (productId: string): Promise<void> => {
     await api.post('user/activity/views', { productId });
@@ -648,6 +649,13 @@ export const personalisationAPI = {
   },
   recordCategory: async (categoryId: string): Promise<void> => {
     await api.post('user/activity/categories', { categoryId });
+  },
+  /**
+   * A guest's view, search or category visit, added to the store-wide daily totals only: no
+   * account, cookie or device id goes with it (sent without credentials).
+   */
+  countGuestEvent: async (event: GuestEvent): Promise<void> => {
+    await publicApi.post('activity/events', event);
   },
   /** Sends this device's history after sign-in. Resolves only when the server has saved it. */
   merge: async (history: { views: { id: string; at: string }[]; searches: { term: string; at: string }[]; categories: { id: string; at: string }[] }): Promise<void> => {

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { personalisationAPI } from '../pages/lib/api';
+import { personalisationAPI, type GuestEvent } from '../pages/lib/api';
 import {
   cleanSearchTerm,
   getHistory,
@@ -40,6 +40,17 @@ const syncing = new Map<string, Promise<void>>();
 
 const EMPTY: History = { views: [], searches: [], categories: [] };
 
+// Guests' events also go to the store-wide daily totals (the admin's Shopper activity tab); a
+// signed-in shopper's are counted by the server when it records them. The same event again
+// within this time is skipped (a quick re-render, or development mode running effects twice).
+const REPEAT_MS = 2000;
+const MAX_WAITING = 20;
+const sendGuestEvent = (event: GuestEvent) => {
+  personalisationAPI.countGuestEvent(event).catch(() => {
+    // Offline or rate-limited: this one simply isn't counted.
+  });
+};
+
 export default function PersonalisationProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const userId = !loading && user?.id ? String(user.id) : null;
@@ -48,6 +59,29 @@ export default function PersonalisationProvider({ children }: { children: ReactN
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
   const wasSignedIn = useRef(false);
+
+  // While sign-in is still being checked, a signed-in shopper briefly looks like a guest. Guest
+  // events from that moment wait: sent once the visitor turns out to be a guest, dropped if
+  // signed in (the server counts those), so nobody is counted twice.
+  const checkingSignIn = useRef(loading);
+  useLayoutEffect(() => {
+    checkingSignIn.current = loading;
+  }, [loading]);
+  const waiting = useRef<GuestEvent[]>([]);
+  const lastSent = useRef<{ key: string; at: number } | null>(null);
+  const countGuest = useCallback((event: GuestEvent) => {
+    const key = event.kind === 'search' ? `search:${event.term}` : `${event.kind}:${event.id}`;
+    const now = Date.now();
+    if (lastSent.current && lastSent.current.key === key && now - lastSent.current.at < REPEAT_MS) return;
+    lastSent.current = { key, at: now };
+    if (!checkingSignIn.current) sendGuestEvent(event);
+    else if (waiting.current.length < MAX_WAITING) waiting.current.push(event);
+  }, []);
+  useEffect(() => {
+    if (loading) return;
+    const events = waiting.current.splice(0);
+    if (!userId) events.forEach(sendGuestEvent);
+  }, [loading, userId]);
 
   useEffect(() => {
     const sync = () => setLocal(getHistory());
@@ -107,27 +141,33 @@ export default function PersonalisationProvider({ children }: { children: ReactN
   // Signed in, the server keeps it; a failed call is simply not recorded.
   const recordView = useCallback(
     (productId: string) => {
-      if (!userId) recordLocalView(productId);
-      else personalisationAPI.recordView(productId).then(bump, () => undefined);
+      if (!userId) {
+        recordLocalView(productId);
+        countGuest({ kind: 'view', id: productId });
+      } else personalisationAPI.recordView(productId).then(bump, () => undefined);
     },
-    [userId, bump],
+    [userId, bump, countGuest],
   );
   const recordSearch = useCallback(
     (raw: string) => {
       // Terms that might be personal never leave this device.
       const term = cleanSearchTerm(raw);
       if (!term) return;
-      if (!userId) recordLocalSearch(term);
-      else personalisationAPI.recordSearch(term).then(bump, () => undefined);
+      if (!userId) {
+        recordLocalSearch(term);
+        countGuest({ kind: 'search', term });
+      } else personalisationAPI.recordSearch(term).then(bump, () => undefined);
     },
-    [userId, bump],
+    [userId, bump, countGuest],
   );
   const recordCategory = useCallback(
     (categoryId: string) => {
-      if (!userId) recordLocalCategory(categoryId);
-      else personalisationAPI.recordCategory(categoryId).then(bump, () => undefined);
+      if (!userId) {
+        recordLocalCategory(categoryId);
+        countGuest({ kind: 'category', id: categoryId });
+      } else personalisationAPI.recordCategory(categoryId).then(bump, () => undefined);
     },
-    [userId, bump],
+    [userId, bump, countGuest],
   );
 
   const value = useMemo<PersonalisationState>(
