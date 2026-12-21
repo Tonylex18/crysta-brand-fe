@@ -51,7 +51,9 @@ export type HomeSection =
   | { type: 'NEW_ARRIVALS'; config: SectionHeading }
   | { type: 'BANNER'; config: BannerConfig }
   | { type: 'COLLECTIONS'; config: CollectionsConfig }
-  | { type: 'BRAND_STORY'; config: BrandStoryConfig };
+  | { type: 'BRAND_STORY'; config: BrandStoryConfig }
+  | { type: 'BASED_ON_SEARCH'; config: SectionHeading }
+  | { type: 'RECOMMENDED'; config: SectionHeading & { fallbackHeading: string } };
 
 export type FaqEntry = { id: string; question: string; /** Server-sanitised HTML. */ answer: string };
 

@@ -8,6 +8,7 @@ import NewArrivals from '../components/NewArrivals';
 import Banner from '../components/Banner';
 import Collections from '../components/Collections';
 import BrandStory from '../components/BrandStory';
+import { BasedOnSearch, RecommendedForYou } from '../components/Suggestions';
 import { useSiteContent } from '../content/context';
 import type { HomeSection } from '../content/types';
 
@@ -31,6 +32,10 @@ const renderSection = (section: HomeSection) => {
       return <Collections config={section.config} />;
     case 'BRAND_STORY':
       return <BrandStory config={section.config} />;
+    case 'BASED_ON_SEARCH':
+      return <BasedOnSearch heading={section.config} />;
+    case 'RECOMMENDED':
+      return <RecommendedForYou heading={section.config} />;
     default:
       return null; // a section type this build doesn't know yet
   }

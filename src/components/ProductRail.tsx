@@ -13,6 +13,7 @@ const formatNaira = (value: number) => `₦${value.toFixed(2)}`;
 type Props = {
   title: string;
   eyebrow?: string;
+  intro?: string;
   products: Product[];
   /** Shown at the right of the heading (e.g. "Clear history"). */
   actions?: ReactNode;
@@ -23,7 +24,7 @@ type Props = {
  * A horizontally scrolling row of compact product cards. Prices are the server's display
  * prices (the same flash-sale pricing checkout uses); nothing is recalculated here.
  */
-export default function ProductRail({ title, eyebrow, products, actions, className = '' }: Props) {
+export default function ProductRail({ title, eyebrow, intro, products, actions, className = '' }: Props) {
   if (products.length === 0) return null;
 
   return (
@@ -33,6 +34,7 @@ export default function ProductRail({ title, eyebrow, products, actions, classNa
           <div>
             {eyebrow && <p className="text-xs uppercase tracking-[0.3em] text-gray-500">{eyebrow}</p>}
             <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">{title}</h2>
+            {intro && <p className="mt-1 text-sm text-gray-600">{intro}</p>}
           </div>
           {actions && <div className="flex items-center gap-4 text-sm">{actions}</div>}
         </div>

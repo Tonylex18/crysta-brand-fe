@@ -8,7 +8,6 @@ import Orders from '../components/dashboard/Orders';
 import Ratings from '../components/dashboard/Ratings';
 import Wallet from '../components/dashboard/Wallet';
 import DeleteAccount from '../components/dashboard/DeleteAccount';
-import PersonalisationPanel from '../components/dashboard/PersonalisationPanel';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { appendUserId, getUserId } from '../utils/navigation';
 import { reviewsAPI } from './lib/api';
@@ -99,7 +98,6 @@ export default function Dashboard() {
 							<AccountInfo name={name} setName={setName} email={email} />
 						)}
 						{active === 'address' && <DeliveryAddress />}
-						{active === 'privacy' && <PersonalisationPanel />}
 						{active === 'orders' && <Orders />}
 						{active === 'ratings' && <Ratings onPendingCountChange={setPendingRatingsCount} />}
 						{active === 'wallet' && <Wallet />}

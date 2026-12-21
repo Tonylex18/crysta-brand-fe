@@ -636,32 +636,34 @@ export const accountAPI = {
   },
 };
 
-// Personalisation kept with the account (recently viewed). The server only stores history while
-// the account allows it, and refuses record and merge calls otherwise.
-/** withdrawnAt is set when the shopper turned it off (as opposed to never being asked). */
-export type PersonalisationSettings = { consent: boolean; consentedAt: string | null; withdrawnAt: string | null };
+// History kept with the account (recently viewed, searches, browsed categories) and the
+// suggestions built from it. Search terms always travel in a request body, never in a URL.
+export type SuggestedProducts = ApiCollectionResponse<Product> & { personalised?: boolean };
 export const personalisationAPI = {
-  getSettings: async (): Promise<PersonalisationSettings> => {
-    const response = await api.get('user/personalisation');
-    return response.data.data;
-  },
-  setConsent: async (consent: boolean): Promise<PersonalisationSettings> => {
-    const response = await api.put('user/personalisation', { consent });
-    return response.data.data;
-  },
   recordView: async (productId: string): Promise<void> => {
     await api.post('user/activity/views', { productId });
   },
+  recordSearch: async (term: string): Promise<void> => {
+    await api.post('user/activity/searches', { term });
+  },
+  recordCategory: async (categoryId: string): Promise<void> => {
+    await api.post('user/activity/categories', { categoryId });
+  },
   /** Sends this device's history after sign-in. Resolves only when the server has saved it. */
-  merge: async (views: { id: string; at: string }[]): Promise<void> => {
-    await api.post('user/activity/merge', { views });
+  merge: async (history: { views: { id: string; at: string }[]; searches: { term: string; at: string }[]; categories: { id: string; at: string }[] }): Promise<void> => {
+    await api.post('user/activity/merge', history);
   },
   getRecentlyViewed: async (): Promise<ApiCollectionResponse<Product>> => {
     const response = await api.get('user/activity/recently-viewed');
     return response.data;
   },
-  clear: async (): Promise<void> => {
-    await api.delete('user/activity');
+  getBasedOnSearch: async (): Promise<SuggestedProducts> => {
+    const response = await api.get('user/activity/based-on-search');
+    return response.data;
+  },
+  getRecommended: async (): Promise<SuggestedProducts> => {
+    const response = await api.get('user/activity/recommended');
+    return response.data;
   },
 };
 
@@ -772,6 +774,18 @@ export const productsAPI = {
   /** Visible, in-stock products for these ids (at most 20), in the same order. */
   getByIds: async (ids: string[]): Promise<ApiCollectionResponse<Product>> => {
     return cachedGet(publicApi, 'products/by-ids', { params: { ids: ids.join(',') }, scope: 'public', ttlMs: 30_000 });
+  },
+  /**
+   * Guests' suggestions from this device's history. POST, so search terms travel in the body,
+   * never in a URL. The server keeps nothing it is sent.
+   */
+  getSuggestions: async (history: { terms: string[]; categories: string[]; exclude: string[] }): Promise<SuggestedProducts> => {
+    const response = await publicApi.post('products/suggestions', history);
+    return response.data;
+  },
+  getRecommended: async (history: { viewed: string[]; categories: string[]; terms: string[] }): Promise<SuggestedProducts> => {
+    const response = await publicApi.post('products/recommended', history);
+    return response.data;
   },
   /** The running flash sale and in-stock products at its price; `active` is false when none runs. */
   getFlashSalePicks: async (limit = 12): Promise<{ success: boolean; active: boolean; flash_sale: FlashSale | null; data: Product[] }> => {
