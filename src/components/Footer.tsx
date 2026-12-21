@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Mail, MessageCircle, Music2, Phone, Twitter, Youtube } from 'lucide-react';
 import { useNewsletterSignup } from '../utils/useNewsletterSignup';
 import BrandLogo from './BrandLogo';
-import { resetConsent } from '../personalisation/storage';
 import { isInternalLink, useSiteContent, withYear } from '../content/context';
 import type { SiteSettings } from '../content/types';
 
@@ -135,9 +134,6 @@ export default function Footer() {
 
         <div className="border-t border-gray-800 pt-8 text-center text-gray-400 text-sm">
           {footer.copyright && <p>{withYear(footer.copyright)}</p>}
-          <button type="button" onClick={resetConsent} className={`mt-2 underline-offset-4 hover:underline ${linkClass}`}>
-            Privacy choices
-          </button>
         </div>
       </div>
     </footer>

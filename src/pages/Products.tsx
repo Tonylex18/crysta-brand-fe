@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, Heart, Search, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -13,6 +13,7 @@ import {
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useWishlist } from '../contexts/WishlistContext';
+import { usePersonalisation } from '../personalisation/usePersonalisation';
 import StarRating from '../components/ratings/StarRating';
 import { getSecondaryProductImage } from './lib/product-images';
 
@@ -98,6 +99,10 @@ export default function ProductsPage() {
   const { isWishlisted, toggle } = useWishlist();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { recordSearch, recordCategory } = usePersonalisation();
+  // The latest recorders, so signing in doesn't record the same page again.
+  const recorders = useRef({ recordSearch, recordCategory });
+  recorders.current = { recordSearch, recordCategory };
 
   const apiOrigin = useMemo(() => {
     const raw = (import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || 'http://localhost:5001/api/') as string;
@@ -150,6 +155,16 @@ export default function ProductsPage() {
       mounted = false;
     };
   }, []);
+
+  // Each search and category opened goes into the shopper's history (it shapes the
+  // "Based on your search" and "Recommended for you" rows).
+  useEffect(() => {
+    const term = searchParams.get('q')?.trim();
+    if (term) recorders.current.recordSearch(term);
+    [...parseFilterList(searchParams.get('category')), ...parseFilterList(searchParams.get('subcategory'))]
+      .slice(0, 5)
+      .forEach((id) => recorders.current.recordCategory(id));
+  }, [searchParams]);
 
   useEffect(() => {
     setSearchTerm(searchParams.get('q')?.trim() || '');

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
+import PersonalisationProvider from './personalisation/PersonalisationProvider';
 import { CartProvider } from './contexts/CartContext';
 import { WishlistProvider } from './contexts/WishlistContext';
 import Navigation from './components/Navigation';
@@ -10,7 +11,6 @@ import { ContentProvider } from './content/ContentProvider';
 import { AnnouncementBar, PreviewBanner } from './components/SiteBars';
 import Newsletter from './components/Newsletter';
 import RecentlyViewed from './components/RecentlyViewed';
-import ConsentNotice from './components/ConsentNotice';
 import PagePreloader from './components/PagePreloader';
 import PhoneVerifyBanner from './components/PhoneVerifyBanner';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
@@ -58,6 +58,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <PersonalisationProvider>
       <WishlistProvider>
         <CartProvider>
           <Router>
@@ -93,12 +94,12 @@ function App() {
               <RecentlyViewed />
               <Newsletter />
               <Footer />
-              <ConsentNotice />
             </div>
             </ContentProvider>
           </Router>
         </CartProvider>
       </WishlistProvider>
+      </PersonalisationProvider>
     </AuthProvider>
   );
 }

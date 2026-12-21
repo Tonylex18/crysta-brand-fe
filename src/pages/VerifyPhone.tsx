@@ -84,28 +84,32 @@ export default function VerifyPhone() {
     return run(async () => {
       const res = await phoneAPI.change(phone, password);
       toast.success(res.message);
-      setStatus({ phone: res.phone ?? phone, phoneVerified: res.phoneVerified === true });
+      setStatus((s) => ({ phone: res.phone ?? phone, phoneVerified: res.phoneVerified === true, verificationEnabled: s?.verificationEnabled === true }));
       setChanging(false);
       setCodeSent(false);
       setNewPhone('');
       setPassword('');
-      announcePhoneStatus(res.phoneVerified === true);
+      if (status?.verificationEnabled) announcePhoneStatus(res.phoneVerified === true);
     });
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-8">
-        <h2 className="text-3xl font-bold mb-4 text-center text-[#12108b]">Verify your phone</h2>
+        <h2 className="text-3xl font-bold mb-4 text-center text-[#12108b]">
+          {status && !status.verificationEnabled ? 'Your phone number' : 'Verify your phone'}
+        </h2>
 
         {!status ? (
           <p className="text-center text-gray-500">Loading...</p>
         ) : changing ? (
           <form className="space-y-4" onSubmit={changeNumber}>
             <p className="text-gray-600">
-              {status.phone
-                ? 'Enter your new number. You will need to verify it again.'
-                : 'Add a Nigerian mobile number to your account.'}
+              {!status.phone
+                ? 'Add a Nigerian mobile number to your account.'
+                : status.verificationEnabled
+                  ? 'Enter your new number. You will need to verify it again.'
+                  : 'Enter your new number.'}
             </p>
             <PhoneInput
               id="new-phone"
@@ -142,6 +146,16 @@ export default function VerifyPhone() {
               </button>
             )}
           </form>
+        ) : !status.verificationEnabled ? (
+          // No SMS codes while phone verification is switched off: the number is just saved.
+          <div className="space-y-4 text-center">
+            <p className="text-gray-700">
+              <span className="font-semibold">{formatNigerianPhone(status.phone ?? '')}</span> is the number on your account.
+            </p>
+            <button type="button" onClick={() => setChanging(true)} className="text-sm text-gray-600 hover:text-[#12108b]">
+              Change number
+            </button>
+          </div>
         ) : status.phoneVerified ? (
           <div className="space-y-4 text-center">
             <p className="text-gray-700">

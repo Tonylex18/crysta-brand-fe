@@ -8,17 +8,20 @@ import { PHONE_STATUS_EVENT, phoneAPI } from '../pages/lib/api';
 const dismissKey = (userId: string) => `phoneBannerDismissed:${userId}`;
 
 /**
- * Reminds signed-in customers whose phone isn't verified. Never blocks browsing or checkout.
+ * Reminds signed-in customers whose phone isn't verified, only while phone verification is
+ * switched on at the server (off for launch). Never blocks browsing or checkout.
  */
 export default function PhoneVerifyBanner() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const userId = user?.id || user?._id || '';
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [verificationEnabled, setVerificationEnabled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     setNeedsVerification(false);
+    setVerificationEnabled(false);
     if (!userId) return;
     setDismissed(sessionStorage.getItem(dismissKey(userId)) === '1');
 
@@ -26,7 +29,9 @@ export default function PhoneVerifyBanner() {
     phoneAPI
       .getStatus()
       .then((status) => {
-        if (active) setNeedsVerification(!status.phoneVerified);
+        if (!active) return;
+        setVerificationEnabled(status.verificationEnabled);
+        setNeedsVerification(status.verificationEnabled && !status.phoneVerified);
       })
       .catch(() => {
         // Profile unavailable: show nothing rather than a wrong warning.
@@ -41,7 +46,7 @@ export default function PhoneVerifyBanner() {
     };
   }, [userId]);
 
-  if (!userId || !needsVerification || dismissed || pathname === '/verify-phone') {
+  if (!userId || !verificationEnabled || !needsVerification || dismissed || pathname === '/verify-phone') {
     return null;
   }
 

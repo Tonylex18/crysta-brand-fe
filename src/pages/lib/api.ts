@@ -636,6 +636,45 @@ export const accountAPI = {
   },
 };
 
+// History kept with the account (recently viewed, searches, browsed categories) and the
+// suggestions built from it. Search terms always travel in a request body, never in a URL.
+export type SuggestedProducts = ApiCollectionResponse<Product> & { personalised?: boolean };
+export type GuestEvent = { kind: 'view'; id: string } | { kind: 'category'; id: string } | { kind: 'search'; term: string };
+export const personalisationAPI = {
+  recordView: async (productId: string): Promise<void> => {
+    await api.post('user/activity/views', { productId });
+  },
+  recordSearch: async (term: string): Promise<void> => {
+    await api.post('user/activity/searches', { term });
+  },
+  recordCategory: async (categoryId: string): Promise<void> => {
+    await api.post('user/activity/categories', { categoryId });
+  },
+  /**
+   * A guest's view, search or category visit, added to the store-wide daily totals only: no
+   * account, cookie or device id goes with it (sent without credentials).
+   */
+  countGuestEvent: async (event: GuestEvent): Promise<void> => {
+    await publicApi.post('activity/events', event);
+  },
+  /** Sends this device's history after sign-in. Resolves only when the server has saved it. */
+  merge: async (history: { views: { id: string; at: string }[]; searches: { term: string; at: string }[]; categories: { id: string; at: string }[] }): Promise<void> => {
+    await api.post('user/activity/merge', history);
+  },
+  getRecentlyViewed: async (): Promise<ApiCollectionResponse<Product>> => {
+    const response = await api.get('user/activity/recently-viewed');
+    return response.data;
+  },
+  getBasedOnSearch: async (): Promise<SuggestedProducts> => {
+    const response = await api.get('user/activity/based-on-search');
+    return response.data;
+  },
+  getRecommended: async (): Promise<SuggestedProducts> => {
+    const response = await api.get('user/activity/recommended');
+    return response.data;
+  },
+};
+
 // User addresses
 export const userAPI = {
   getAddresses: async (): Promise<{ addresses: SavedAddress[] }> => {
@@ -681,11 +720,13 @@ export const passwordResetAPI = {
   },
 };
 
-// Phone verification (SMS). Fired with { phoneVerified } when the status changes, so the banner updates at once.
+// Phone verification (SMS), only while the server has it switched on (PHONE_VERIFICATION_ENABLED;
+// off for launch). Fired with { phoneVerified } when the status changes, so the banner updates at once.
 export const PHONE_STATUS_EVENT = 'crysta:phone-status';
 export const announcePhoneStatus = (phoneVerified: boolean) =>
   window.dispatchEvent(new CustomEvent(PHONE_STATUS_EVENT, { detail: { phoneVerified } }));
-export type PhoneStatus = { phone: string | null; phoneVerified: boolean };
+/** verificationEnabled: whether the server sends SMS codes at all; when false, nothing asks to verify. */
+export type PhoneStatus = { phone: string | null; phoneVerified: boolean; verificationEnabled: boolean };
 type PhoneResponse = { success: boolean; message: string; phone?: string; phoneVerified?: boolean };
 
 export const phoneAPI = {
@@ -693,7 +734,11 @@ export const phoneAPI = {
   getStatus: async (): Promise<PhoneStatus> => {
     const response = await api.get('user/profile');
     const user = response.data?.user ?? {};
-    return { phone: typeof user.phone === 'string' ? user.phone : null, phoneVerified: user.phoneVerified === true };
+    return {
+      phone: typeof user.phone === 'string' ? user.phone : null,
+      phoneVerified: user.phoneVerified === true,
+      verificationEnabled: user.phoneVerificationEnabled === true,
+    };
   },
   sendCode: async () => {
     const response = await api.post('user/phone/send-code');
@@ -743,6 +788,18 @@ export const productsAPI = {
   /** Visible, in-stock products for these ids (at most 20), in the same order. */
   getByIds: async (ids: string[]): Promise<ApiCollectionResponse<Product>> => {
     return cachedGet(publicApi, 'products/by-ids', { params: { ids: ids.join(',') }, scope: 'public', ttlMs: 30_000 });
+  },
+  /**
+   * Guests' suggestions from this device's history. POST, so search terms travel in the body,
+   * never in a URL. The server keeps nothing it is sent.
+   */
+  getSuggestions: async (history: { terms: string[]; categories: string[]; exclude: string[] }): Promise<SuggestedProducts> => {
+    const response = await publicApi.post('products/suggestions', history);
+    return response.data;
+  },
+  getRecommended: async (history: { viewed: string[]; categories: string[]; terms: string[] }): Promise<SuggestedProducts> => {
+    const response = await publicApi.post('products/recommended', history);
+    return response.data;
   },
   /** The running flash sale and in-stock products at its price; `active` is false when none runs. */
   getFlashSalePicks: async (limit = 12): Promise<{ success: boolean; active: boolean; flash_sale: FlashSale | null; data: Product[] }> => {

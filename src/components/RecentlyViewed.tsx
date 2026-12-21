@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import { productsAPI, type Product } from '../pages/lib/api';
-import { clearHistory, setConsent } from '../personalisation/storage';
+import { personalisationAPI, productsAPI, type Product } from '../pages/lib/api';
 import { usePersonalisation } from '../personalisation/usePersonalisation';
 import ProductRail from './ProductRail';
 
@@ -10,27 +8,31 @@ import ProductRail from './ProductRail';
 const HIDDEN_ON = ['/dashboard', '/checkout', '/checkout/*', '/auth', '/forgot-password', '/verify-email', '/verify-phone'];
 
 /**
- * "Recently viewed": the visitor's last viewed products on this device, shown above the
- * newsletter band. The server returns only products that are still visible and in stock.
+ * "Recently viewed": the visitor's last viewed products, from this device for guests and from
+ * the account when signed in, shown above the newsletter band. The server returns only products
+ * that are still visible and in stock.
  */
 export default function RecentlyViewed() {
   const { pathname } = useLocation();
-  const { recentlyViewed } = usePersonalisation();
+  const { accountBacked, local, version } = usePersonalisation();
   const [products, setProducts] = useState<Product[]>([]);
 
   const hidden = HIDDEN_ON.some((pattern) => matchPath(pattern, pathname));
   const currentProduct = matchPath('/product/:id', pathname)?.params.id;
-  const ids = recentlyViewed.filter((id) => id !== currentProduct).slice(0, 12);
-  const idsKey = ids.join(',');
+  const idsKey = local.views
+    .map((entry) => entry.id)
+    .filter((id) => id !== currentProduct)
+    .slice(0, 12)
+    .join(',');
 
   useEffect(() => {
-    if (hidden || !idsKey) {
+    if (hidden || (!accountBacked && !idsKey)) {
       setProducts([]);
       return;
     }
     let cancelled = false;
-    productsAPI
-      .getByIds(idsKey.split(','))
+    const request = accountBacked ? personalisationAPI.getRecentlyViewed() : productsAPI.getByIds(idsKey.split(','));
+    request
       .then((res) => {
         if (!cancelled) setProducts(Array.isArray(res?.data) ? res.data : []);
       })
@@ -40,40 +42,10 @@ export default function RecentlyViewed() {
     return () => {
       cancelled = true;
     };
-  }, [hidden, idsKey]);
+  }, [hidden, accountBacked, idsKey, version]);
 
-  if (hidden || products.length === 0) return null;
+  const shown = products.filter((product) => String(product.id || product._id) !== currentProduct).slice(0, 12);
+  if (hidden || shown.length === 0) return null;
 
-  const linkClass = 'font-medium text-gray-600 underline-offset-4 hover:text-gray-900 hover:underline';
-  return (
-    <ProductRail
-      title="Recently viewed"
-      products={products}
-      className="bg-[#f5f4f1]"
-      actions={
-        <>
-          <button
-            type="button"
-            className={linkClass}
-            onClick={() => {
-              clearHistory();
-              toast.info('Your browsing history on this device was cleared.');
-            }}
-          >
-            Clear history
-          </button>
-          <button
-            type="button"
-            className={linkClass}
-            onClick={() => {
-              setConsent('denied');
-              toast.info('Personalisation is off and your history was cleared.');
-            }}
-          >
-            Turn off
-          </button>
-        </>
-      }
-    />
-  );
+  return <ProductRail title="Recently viewed" products={shown} className="bg-[#f5f4f1]" />;
 }
