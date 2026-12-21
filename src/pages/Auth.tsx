@@ -52,8 +52,9 @@ export default function Auth({ onClose }: AuthModalProps) {
                 toast.success('Signed in successfully');
                 navigate(appendUserId('/dashboard', getUserId(authUser)));
               } else {
-                const normalizedPhone = normalizeNigerianPhone(toInternationalPhone(phone));
-                if (!normalizedPhone) {
+                // Optional: an empty field sends no number; a filled one must be a valid Nigerian mobile.
+                const normalizedPhone = phone ? normalizeNigerianPhone(toInternationalPhone(phone)) : undefined;
+                if (normalizedPhone === null) {
                   setPhoneError(INVALID_PHONE_MESSAGE);
                   toast.error(INVALID_PHONE_MESSAGE);
                   return;
@@ -109,15 +110,14 @@ export default function Auth({ onClose }: AuthModalProps) {
           {mode === 'signup' && (
             <PhoneInput
               id="signup-phone"
-              label="Phone number"
+              label="Phone number (optional)"
               value={phone}
               onChange={(digits) => {
                 setPhone(digits);
                 setPhoneError(null);
               }}
               error={phoneError}
-              hint="Nigerian mobile number. You can verify it by SMS after you sign in."
-              required
+              hint="Nigerian mobile number, so we can reach you about your orders."
             />
           )}
           <div>

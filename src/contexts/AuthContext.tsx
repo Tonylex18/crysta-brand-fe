@@ -6,7 +6,7 @@ type AuthContextType = {
   loading: boolean;
   signIn: (email: string, password: string, turnstileToken?: string) => Promise<User>;
   /** Creates the account and emails an OTP. Does not sign in: call verifyEmail next. */
-  signUp: (name: string, email: string, password: string, phone: string, turnstileToken?: string) => Promise<{ email: string }>;
+  signUp: (name: string, email: string, password: string, phone: string | undefined, turnstileToken?: string) => Promise<{ email: string }>;
   /** Verifies the emailed OTP and signs the user in. */
   verifyEmail: (email: string, otp: string) => Promise<User>;
   signOut: () => Promise<void>;
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return normalized;
   };
 
-  const signUp = async (name: string, email: string, password: string, phone: string, turnstileToken?: string) => {
+  const signUp = async (name: string, email: string, password: string, phone: string | undefined, turnstileToken?: string) => {
     const response = await authAPI.signUp(email, password, name, phone, turnstileToken);
     return { email: response.email || email };
   };

@@ -712,11 +712,13 @@ export const passwordResetAPI = {
   },
 };
 
-// Phone verification (SMS). Fired with { phoneVerified } when the status changes, so the banner updates at once.
+// Phone verification (SMS), only while the server has it switched on (PHONE_VERIFICATION_ENABLED;
+// off for launch). Fired with { phoneVerified } when the status changes, so the banner updates at once.
 export const PHONE_STATUS_EVENT = 'crysta:phone-status';
 export const announcePhoneStatus = (phoneVerified: boolean) =>
   window.dispatchEvent(new CustomEvent(PHONE_STATUS_EVENT, { detail: { phoneVerified } }));
-export type PhoneStatus = { phone: string | null; phoneVerified: boolean };
+/** verificationEnabled: whether the server sends SMS codes at all; when false, nothing asks to verify. */
+export type PhoneStatus = { phone: string | null; phoneVerified: boolean; verificationEnabled: boolean };
 type PhoneResponse = { success: boolean; message: string; phone?: string; phoneVerified?: boolean };
 
 export const phoneAPI = {
@@ -724,7 +726,11 @@ export const phoneAPI = {
   getStatus: async (): Promise<PhoneStatus> => {
     const response = await api.get('user/profile');
     const user = response.data?.user ?? {};
-    return { phone: typeof user.phone === 'string' ? user.phone : null, phoneVerified: user.phoneVerified === true };
+    return {
+      phone: typeof user.phone === 'string' ? user.phone : null,
+      phoneVerified: user.phoneVerified === true,
+      verificationEnabled: user.phoneVerificationEnabled === true,
+    };
   },
   sendCode: async () => {
     const response = await api.post('user/phone/send-code');
